@@ -1,0 +1,22 @@
+.monaco-editor .project-file-change::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 1px;
+  width: 4px;
+  border-radius: 2px;
+  content: '';
+}
+
+.monaco-editor .project-file-change--added::before { background: #368047; }
+.monaco-editor .project-file-change--modified::before { background: #3075bd; }
+
+.monaco-editor .project-file-change--deleted::before,
+.monaco-editor .project-file-change--deleted-at-end::before {
+  inset-block: 1px auto;
+  width: 0;
+  border-block: 4px solid transparent;
+  border-inline-start: 5px solid #c43d43;
+  border-radius: 0;
+}
+
+.monaco-editor .project-file-change--deleted-at-end::before { inset-block: auto 1px; }

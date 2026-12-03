@@ -12,9 +12,9 @@ function shellQuote(value: string) {
 
 export async function runRemotePython(
   id: Environment,
-  file: 'server-inventory.py' | 'dev-projects.py' | 'dev-trash.py' | 'publish-project.py' | 'container-actions.py',
+  file: 'server-inventory.py' | 'dev-projects.py' | 'dev-trash.py' | 'publish-project.py' | 'container-actions.py' | 'project-files.py',
   args: string[],
-  options: { timeout: number; passSudoPassword?: boolean; onLine?: (line: string) => void },
+  options: { timeout: number; passSudoPassword?: boolean; input?: string; onLine?: (line: string) => void },
 ): Promise<{ code: number; output: string }> {
   const prefix = `INVENTORY_${id.toUpperCase()}_`
   const host = process.env.INVENTORY_HOST
@@ -25,7 +25,7 @@ export async function runRemotePython(
   if (!host || !Number.isInteger(port) || port < 1 || port > 65_535 || !username || !password || !key.length) {
     throw new Error('Missing inventory SSH configuration')
   }
-  const files = file === 'dev-trash.py' || file === 'publish-project.py' ? [file] : ['project-containers.py', file]
+  const files = file === 'dev-trash.py' || file === 'publish-project.py' || file === 'project-files.py' ? [file] : ['project-containers.py', file]
   if (file === 'server-inventory.py') files.unshift('storage-inventory.py')
   const sources = await Promise.all(files.map(name => readFile(`scripts/${name}`, 'utf8')))
   const script = sources.join('\n')
@@ -78,7 +78,7 @@ export async function runRemotePython(
           close()
           resolve({ code, output: Buffer.concat(chunks).toString('utf8') })
         })
-        stream.end(options.passSudoPassword ? `${password}\n` : undefined)
+      stream.end(options.passSudoPassword ? `${password}\n` : options.input)
       })
     }).connect({
       host, port, username, password,

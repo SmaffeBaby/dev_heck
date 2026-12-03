@@ -21,6 +21,7 @@ import { Route as ProjectPreviewProjectNameRouteImport } from './routes/project-
 import { Route as ProjectPublishProjectNameRouteImport } from './routes/project-publish.$projectName'
 import { Route as ProjectsNewRouteImport } from './routes/projects.new'
 import { Route as ProjectContainersEnvironmentProjectNameRouteImport } from './routes/project-containers.$environment.$projectName'
+import { Route as ProjectFilesEnvironmentProjectNameRouteImport } from './routes/project-files.$environment.$projectName'
 import { Route as ProjectsEnvironmentProjectNameRouteImport } from './routes/projects.$environment.$projectName'
 
 const IndexRoute = IndexRouteImport.update({
@@ -87,6 +88,12 @@ const ProjectContainersEnvironmentProjectNameRoute =
     path: '/project-containers/$environment/$projectName',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ProjectFilesEnvironmentProjectNameRoute =
+  ProjectFilesEnvironmentProjectNameRouteImport.update({
+    id: '/project-files/$environment/$projectName',
+    path: '/project-files/$environment/$projectName',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ProjectsEnvironmentProjectNameRoute =
   ProjectsEnvironmentProjectNameRouteImport.update({
     id: '/projects/$environment/$projectName',
@@ -107,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/project-publish/$projectName': typeof ProjectPublishProjectNameRoute
   '/projects/new': typeof ProjectsNewRoute
   '/project-containers/$environment/$projectName': typeof ProjectContainersEnvironmentProjectNameRoute
+  '/project-files/$environment/$projectName': typeof ProjectFilesEnvironmentProjectNameRoute
   '/projects/$environment/$projectName': typeof ProjectsEnvironmentProjectNameRoute
 }
 export interface FileRoutesByTo {
@@ -122,6 +130,7 @@ export interface FileRoutesByTo {
   '/project-publish/$projectName': typeof ProjectPublishProjectNameRoute
   '/projects/new': typeof ProjectsNewRoute
   '/project-containers/$environment/$projectName': typeof ProjectContainersEnvironmentProjectNameRoute
+  '/project-files/$environment/$projectName': typeof ProjectFilesEnvironmentProjectNameRoute
   '/projects/$environment/$projectName': typeof ProjectsEnvironmentProjectNameRoute
 }
 export interface FileRoutesById {
@@ -138,6 +147,7 @@ export interface FileRoutesById {
   '/project-publish/$projectName': typeof ProjectPublishProjectNameRoute
   '/projects/new': typeof ProjectsNewRoute
   '/project-containers/$environment/$projectName': typeof ProjectContainersEnvironmentProjectNameRoute
+  '/project-files/$environment/$projectName': typeof ProjectFilesEnvironmentProjectNameRoute
   '/projects/$environment/$projectName': typeof ProjectsEnvironmentProjectNameRoute
 }
 export interface FileRouteTypes {
@@ -155,6 +165,7 @@ export interface FileRouteTypes {
     | '/project-publish/$projectName'
     | '/projects/new'
     | '/project-containers/$environment/$projectName'
+    | '/project-files/$environment/$projectName'
     | '/projects/$environment/$projectName'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -170,6 +181,7 @@ export interface FileRouteTypes {
     | '/project-publish/$projectName'
     | '/projects/new'
     | '/project-containers/$environment/$projectName'
+    | '/project-files/$environment/$projectName'
     | '/projects/$environment/$projectName'
   id:
     | '__root__'
@@ -185,6 +197,7 @@ export interface FileRouteTypes {
     | '/project-publish/$projectName'
     | '/projects/new'
     | '/project-containers/$environment/$projectName'
+    | '/project-files/$environment/$projectName'
     | '/projects/$environment/$projectName'
   fileRoutesById: FileRoutesById
 }
@@ -201,6 +214,7 @@ export interface RootRouteChildren {
   ProjectPublishProjectNameRoute: typeof ProjectPublishProjectNameRoute
   ProjectsNewRoute: typeof ProjectsNewRoute
   ProjectContainersEnvironmentProjectNameRoute: typeof ProjectContainersEnvironmentProjectNameRoute
+  ProjectFilesEnvironmentProjectNameRoute: typeof ProjectFilesEnvironmentProjectNameRoute
   ProjectsEnvironmentProjectNameRoute: typeof ProjectsEnvironmentProjectNameRoute
 }
 
@@ -290,6 +304,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProjectContainersEnvironmentProjectNameRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/project-files/$environment/$projectName': {
+      id: '/project-files/$environment/$projectName'
+      path: '/project-files/$environment/$projectName'
+      fullPath: '/project-files/$environment/$projectName'
+      preLoaderRoute: typeof ProjectFilesEnvironmentProjectNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projects/$environment/$projectName': {
       id: '/projects/$environment/$projectName'
       path: '/projects/$environment/$projectName'
@@ -314,6 +335,8 @@ const rootRouteChildren: RootRouteChildren = {
   ProjectsNewRoute: ProjectsNewRoute,
   ProjectContainersEnvironmentProjectNameRoute:
     ProjectContainersEnvironmentProjectNameRoute,
+  ProjectFilesEnvironmentProjectNameRoute:
+    ProjectFilesEnvironmentProjectNameRoute,
   ProjectsEnvironmentProjectNameRoute: ProjectsEnvironmentProjectNameRoute,
 }
 export const routeTree = rootRouteImport

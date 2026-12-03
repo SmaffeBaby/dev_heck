@@ -7,7 +7,9 @@
     "node": "^24.15.0"
   },
   "scripts": {
+    "predev": "node scripts/monaco-assets.mjs",
     "dev": "vite dev",
+    "prebuild": "node scripts/monaco-assets.mjs",
     "build": "vite build",
     "start": "node .output/server/index.mjs",
     "typecheck": "tsc --noEmit",
@@ -21,13 +23,16 @@
     "supabase:status": "npm run supabase -- status"
   },
   "dependencies": {
+    "@monaco-editor/react": "4.7.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.117.3",
     "@tanstack/react-query": "5.108.4",
     "@tanstack/react-router": "1.170.46",
     "@tanstack/react-router-ssr-query": "1.167.3",
     "@tanstack/react-start": "1.169.7",
+    "diff": "9.0.0",
     "lucide-react": "^1.87.0",
+    "monaco-editor": "0.53.0",
     "nitro": "3.0.261103-rc",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

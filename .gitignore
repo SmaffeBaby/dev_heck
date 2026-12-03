@@ -2,6 +2,7 @@
 node_modules/
 dist/
 .output/
+public/assets/monaco/
 .nitro/
 .tanstack/
 *.tsbuildinfo

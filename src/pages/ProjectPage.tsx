@@ -1,8 +1,9 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, Box, Braces, CircleAlert, ExternalLink, FileText, Folder, LayoutGrid, Server, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Box, Braces, CircleAlert, ExternalLink, FileText, Folder, FolderOpen, LayoutGrid, Server, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { DeleteProjectDialog } from '../components/Project/DeleteProjectDialog'
 import { ProjectContainers } from '../components/Project/ProjectContainers'
+import { ProjectFiles } from '../components/Project/ProjectFiles'
 import { ProjectPublication } from '../components/Project/ProjectPublication'
 import { ProjectPrompts } from '../components/Project/ProjectPrompts'
 import { ProjectOverview } from '../components/Project/ProjectOverview'
@@ -43,12 +44,14 @@ export function ProjectPage() {
               <nav className="project-tabs" aria-label="Разделы проекта">
                 <Link from="/projects/$environment/$projectName" to="." search={{}} activeOptions={{ exact: true }} aria-current={tab === 'overview' ? 'page' : undefined}><LayoutGrid size={17} /> Обзор</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'containers' }} activeOptions={{ exact: true }} aria-current={tab === 'containers' ? 'page' : undefined}><Box size={17} /> Контейнеры</Link>
+                <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'files' }} activeOptions={{ exact: true }} aria-current={tab === 'files' ? 'page' : undefined}><FolderOpen size={17} /> Файлы проекта</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'stack', section }} activeOptions={{ exact: true }} aria-current={tab === 'stack' ? 'page' : undefined}><Braces size={17} /> Стек</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'prompts' }} activeOptions={{ exact: true }} aria-current={tab === 'prompts' ? 'page' : undefined}><FileText size={17} /> Промты</Link>
                 {canPublish && <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'publish' }} activeOptions={{ exact: true }} aria-current={tab === 'publish' ? 'page' : undefined}><ShieldCheck size={17} /> Публикация</Link>}
               </nav>
               {tab === 'overview' && <ProjectOverview project={project} />}
               {tab === 'containers' && <ProjectContainers key={`${host.id}/${projectName}`} environment={host.id} project={project} />}
+              {tab === 'files' && <ProjectFiles key={`${host.id}/${projectName}`} environment={host.id} name={projectName} />}
               {tab === 'publish' && canPublish && <ProjectPublication key={projectName} name={projectName} onPublished={(url) => {
                 setJustPublished({ name: projectName, url })
                 void navigate({ to: '.', search: {}, replace: true })

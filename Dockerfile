@@ -12,6 +12,7 @@ WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 COPY --from=build --chown=node:node /app/.output ./.output
 COPY --from=build --chown=node:node /app/scripts/server-inventory.py /app/scripts/storage-inventory.py /app/scripts/dev-projects.py /app/scripts/project-containers.py /app/scripts/dev-trash.py /app/scripts/publish-project.py /app/scripts/container-actions.py ./scripts/
+COPY --from=build --chown=node:node /app/scripts/project-files.py ./scripts/
 USER node
 EXPOSE 3000
 CMD ["node", ".output/server/index.mjs"]
