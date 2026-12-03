@@ -1,10 +1,11 @@
 import { useRouter } from '@tanstack/react-router'
 import {
-  Activity, Box, ChevronDown, ChevronRight, CircleAlert, Database, Folder, FolderOpen,
-  HardDrive, Layers3, LayoutGrid, LogOut, MemoryStick, RefreshCw, Search, Server, Terminal,
+  Activity, Box, ChevronDown, ChevronRight, CircleAlert, Cpu, Database, Folder, FolderOpen,
+  HardDrive, Layers3, LayoutGrid, LogOut, MemoryStick, RefreshCw, Search, Server, ShieldCheck, Terminal,
 } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import type { Disk, Environment, Host, Inventory, Project } from '../lib/inventory-types'
+import { CertificatesPanel } from './CertificatesPanel'
 
 type Selection = 'all' | Environment
 type Sort = 'name' | 'diskBytes' | 'memoryBytes'
@@ -25,9 +26,10 @@ function percent(part: number, total: number) {
 }
 
 function CapacityBar({ used, total, label }: { used: number; total: number; label: string }) {
+  const value = total ? Math.min(100, 100 * used / total) : 0
   return (
-    <div className="capacity-track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent(used, total)}>
-      <div className="capacity-fill" style={{ width: `${percent(used, total)}%` }} />
+    <div className="capacity-track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
+      <div className="capacity-fill" style={{ width: `${value}%` }} />
     </div>
   )
 }
@@ -57,7 +59,7 @@ function Machine({ host }: { host: Host }) {
       </div>
       {disk && (
         <div className="machine-metric">
-          <div className="machine-metric-label"><span><HardDrive size={14} /> Системный том <code>/</code></span><strong>{bytes(disk.freeBytes)} свободно</strong></div>
+          <div className="machine-metric-label"><span><HardDrive size={14} /> Системный том <code>/</code></span><strong>{bytes(disk.freeBytes)} из {bytes(disk.totalBytes)} свободно</strong></div>
           <CapacityBar used={disk.usedBytes} total={disk.totalBytes} label={`Занято на системном томе ${host.hostname}`} />
         </div>
       )}
@@ -65,6 +67,15 @@ function Machine({ host }: { host: Host }) {
         <div className="machine-metric-label machine-ram">
           <span><MemoryStick size={14} /> RAM ВМ</span>
           <strong>{bytes(host.memory.usedBytes)} <span className="dash-muted">/ {bytes(host.memory.totalBytes)}</span></strong>
+        </div>
+      )}
+      {host.available && (
+        <div className="machine-cpu">
+          <div className="machine-metric-label">
+            <span><Cpu size={14} /> Загрузка CPU</span>
+            <strong>{host.cpuPercent === null ? '—' : `${magnitude.format(host.cpuPercent)}%`}</strong>
+          </div>
+          {host.cpuPercent !== null && <CapacityBar used={host.cpuPercent} total={100} label={`Загрузка CPU ${host.hostname}`} />}
         </div>
       )}
       {host.disks.length > 1 && (
@@ -134,6 +145,7 @@ export function ServerDashboard({ inventory, email }: { inventory: Inventory; em
   const [refreshing, setRefreshing] = useState(false)
   const [failedRefresh, setFailedRefresh] = useState(false)
   const active = inventory.hosts.filter(host => selection === 'all' || host.id === selection)
+  const certificates = inventory.certificates.filter(endpoint => selection === 'all' || endpoint.environment === selection)
   const capacity = totalDisk(active.flatMap(host => host.disks))
   const hasDiskData = capacity.totalBytes > 0
   const online = active.filter(host => host.available).length
@@ -172,6 +184,7 @@ export function ServerDashboard({ inventory, email }: { inventory: Inventory; em
               <Folder size={18} /><span>{host.label}</span><small>{host.available ? host.projects.length : '—'}</small>
             </button>
           ))}
+          <a className="cert-nav-link" href="#certificates"><ShieldCheck size={18} /><span>Сертификаты</span></a>
         </nav>
         <div className="dash-account">
           <span className="account-avatar" aria-hidden="true">{(email ?? 'D').slice(0, 1).toUpperCase()}</span>
@@ -206,7 +219,12 @@ export function ServerDashboard({ inventory, email }: { inventory: Inventory; em
               <div className="summary-label"><HardDrive size={18} /> Ёмкость томов ВМ</div>
               <div className="summary-number">{bytes(hasDiskData ? capacity.totalBytes : null)}</div>
               {hasDiskData && <CapacityBar used={capacity.usedBytes} total={capacity.totalBytes} label="Занято на доступных томах ВМ" />}
-              <p>{hasDiskData ? `${bytes(capacity.usedBytes)} занято · ${percent(capacity.usedBytes, capacity.totalBytes)}%` : 'Показатель недоступен'}</p>
+              {hasDiskData ? (
+                <p className="capacity-caption">
+                  <strong>Свободно {bytes(capacity.freeBytes)} из {bytes(capacity.totalBytes)}</strong>
+                  <span>{bytes(capacity.usedBytes)} занято · {percent(capacity.usedBytes, capacity.totalBytes)}%</span>
+                </p>
+              ) : <p>Показатель недоступен</p>}
             </div>
             <div className="summary-card">
               <div className="summary-label"><Database size={18} /> Свободно на дисках</div>
@@ -266,6 +284,7 @@ export function ServerDashboard({ inventory, email }: { inventory: Inventory; em
               </table>
             </div>
           </section>
+          <CertificatesPanel endpoints={certificates} checkedAt={inventory.updatedAt} />
         </div>
       </main>
     </div>

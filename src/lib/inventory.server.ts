@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { Client } from 'ssh2'
+import { readCertificates } from './certificates.server'
 import type { Environment, Host, Inventory } from './inventory-types'
 
 const environments = [
@@ -73,15 +74,16 @@ function runCollector(id: Environment, script: string): Promise<Omit<Host, 'id' 
 
 async function collectInventory(): Promise<Inventory> {
   const source = await readFile('scripts/server-inventory.py', 'utf8')
-  const hosts = await Promise.all(environments.map(async (environment): Promise<Host> => {
+  const hostChecks = environments.map(async (environment): Promise<Host> => {
     try {
       const metrics = await runCollector(environment.id, source)
       return { ...environment, ...metrics }
     } catch {
-      return { ...environment, available: false, disks: [], memory: null, projects: [] }
+      return { ...environment, available: false, disks: [], memory: null, cpuPercent: null, projects: [] }
     }
-  }))
-  return { updatedAt: new Date().toISOString(), hosts }
+  })
+  const [hosts, certificates] = await Promise.all([Promise.all(hostChecks), readCertificates()])
+  return { updatedAt: new Date().toISOString(), hosts, certificates }
 }
 
 export function readInventory() {

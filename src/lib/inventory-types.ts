@@ -35,10 +35,33 @@ export interface Host {
   available: boolean
   disks: Disk[]
   memory: { totalBytes: number; usedBytes: number } | null
+  cpuPercent: number | null
   projects: Project[]
+}
+
+export interface CertificateEndpoint {
+  project: string
+  scope: 'Сервер' | 'Локально'
+  environment: Environment | null
+  url: string
+}
+
+export interface TlsCertificate {
+  issuer: string
+  addresses: string
+  validFrom: string
+  validUntil: string
+  fingerprint: string
+  pem: string
+}
+
+export interface CertificateCheck extends CertificateEndpoint {
+  certificate: TlsCertificate | null
+  matchesAddress: boolean | null
 }
 
 export interface Inventory {
   updatedAt: string
   hosts: Host[]
+  certificates: CertificateCheck[]
 }

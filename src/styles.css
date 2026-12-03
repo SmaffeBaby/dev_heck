@@ -159,3 +159,40 @@
   .capacity-card { grid-column: span 2; }
   .dash-nav button { gap: 4px; }
 }
+
+.summary-card .capacity-caption { flex-wrap: wrap; column-gap: 12px; }
+.capacity-caption strong { color: #233d66; font-weight: 650; }
+.machine-cpu { margin-top: 9px; }
+.machine-cpu .capacity-track { height: 5px; }
+.machine-cpu .capacity-fill { background: #347b80; }
+.cert-nav-link { display: flex; align-items: center; gap: 10px; padding: 10px 11px; border-radius: 7px; }
+.cert-nav-link:hover { background: #1c2b42; color: white; }
+.cert-nav-link svg, .cert-download svg { flex: 0 0 auto; }
+.certificates-section { scroll-margin-top: 20px; }
+.certificates-section > h2 { display: flex; align-items: center; gap: 8px; }
+.certificates-section > h2 svg { color: #3a6bc3; }
+.cert-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 375px), 1fr)); gap: 14px; }
+.cert-card { min-width: 0; padding: 15px 16px; border: 1px solid var(--line); border-radius: 10px; background: white; }
+.cert-card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 9px; }
+.cert-card h3 { font-weight: 700; overflow-wrap: anywhere; }
+.cert-card-heading p { margin-top: 2px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.cert-download { display: inline-flex; gap: 6px; align-items: center; min-height: 32px; padding: 3px 8px; border: 1px solid #c7d4e5; border-radius: 6px; color: #294d85; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.cert-download:hover { border-color: #9bb9e7; color: var(--accent); }
+.cert-dates { margin-top: 9px; color: var(--muted); font-size: 12px; }
+.cert-dates strong { color: #95491b; }
+.cert-dates time { color: #263d5e; font-weight: 650; }
+.cert-sites { margin-top: 10px; }
+.cert-sites li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 9px; padding: 5px 0; border-top: 1px solid #ecf0f5; font-size: 12px; }
+.cert-sites li > span { font-weight: 650; }
+.cert-sites a { color: #335994; overflow-wrap: anywhere; }
+.cert-sites a:hover { text-decoration: underline; }
+.cert-sites small { flex-basis: 100%; color: #95491b; }
+.cert-fingerprint { display: block; margin-top: 5px; color: #324d73; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .cert-nav-link { justify-content: center; gap: 4px; padding: 8px 4px; margin-bottom: 4px; font-size: 12px; }
+  .cert-nav-link svg, .dash-nav button svg { width: 15px; flex: 0 0 auto; }
+}
+@media (max-width: 375px) {
+  .dash-nav { display: grid; grid-template-columns: repeat(2, 1fr); }
+}
