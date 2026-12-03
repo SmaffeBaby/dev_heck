@@ -1,3 +1,5 @@
+import { parseDeleteProjectError, type DeleteProjectError } from './deleteProject'
+
 export const stackSections = {
   frontend: 'Frontend',
   backend: 'Backend',
@@ -9,7 +11,10 @@ export const stackSections = {
 
 export type StackSection = keyof typeof stackSections
 
-export function parseProjectSearch(search: Record<string, unknown>): { tab?: 'containers' | 'stack'; section?: StackSection } {
+export function parseProjectSearch(search: Record<string, unknown>): { tab?: 'containers' | 'stack' | 'publish'; section?: StackSection; deleteError?: DeleteProjectError } {
+  const deleteError = parseDeleteProjectError(search.deleteError)
+  if (deleteError) return { deleteError }
+  if (search.tab === 'publish') return { tab: 'publish' }
   if (search.tab === 'containers') return { tab: 'containers' }
   if (search.tab !== 'stack') return {}
   const section = search.section

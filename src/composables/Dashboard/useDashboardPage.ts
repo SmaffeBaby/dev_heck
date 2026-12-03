@@ -6,6 +6,7 @@ const dashboardRoute = getRouteApi('/')
 
 export function useDashboardPage() {
   const { inventory, user } = dashboardRoute.useLoaderData()
+  const { removed } = dashboardRoute.useSearch()
   const router = useRouter()
   const [selection, setSelection] = useState<Selection>('all')
   const [query, setQuery] = useState('')
@@ -39,7 +40,7 @@ export function useDashboardPage() {
   }
 
   return {
-    inventory, email: user.email, selection, setSelection, query, setQuery, sort, setSort,
+    inventory, email: user.email, removed, selection, setSelection, query, setQuery, sort, setSort,
     refreshing, failedRefresh, active, certificates, capacity, hasDiskData, online, count,
     groups, visibleCount, refresh,
   }

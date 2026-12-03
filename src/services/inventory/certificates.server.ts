@@ -4,13 +4,13 @@ import { connect } from 'node:tls'
 import type { CertificateCheck, CertificateEndpoint } from '../../types/shared/inventory'
 
 const endpoints: CertificateEndpoint[] = [
-  { project: 'Magnat', scope: 'Сервер', environment: 'crm', url: 'https://192.168.10.250' },
-  { project: 'Photobank', scope: 'Сервер', environment: 'dev', url: 'https://192.168.10.250:8443' },
-  { project: 'SPIEF Connect', scope: 'Сервер', environment: 'dev', url: 'https://192.168.10.250:8444' },
-  { project: 'Magnat', scope: 'Локально', environment: 'crm', url: 'https://192.168.10.162:3003' },
-  { project: 'Photobank', scope: 'Локально', environment: 'dev', url: 'https://192.168.10.162:3004' },
-  { project: 'SPIEF Connect', scope: 'Локально', environment: 'dev', url: 'https://192.168.10.162:3005' },
-  { project: 'dev_check', scope: 'Локально', environment: null, url: 'https://192.168.10.162:3006' },
+  { project: 'Magnat', projectName: 'magnat', scope: 'Сервер', environment: 'crm', url: 'https://192.168.10.250' },
+  { project: 'Photobank', projectName: 'photobank', scope: 'Сервер', environment: 'dev', url: 'https://192.168.10.250:8443' },
+  { project: 'SPIEF Connect', projectName: 'spief_connect', scope: 'Сервер', environment: 'dev', url: 'https://192.168.10.250:8444' },
+  { project: 'Magnat', projectName: 'magnat', scope: 'Локально', environment: 'crm', url: 'https://192.168.10.162:3003' },
+  { project: 'Photobank', projectName: 'photobank', scope: 'Локально', environment: 'dev', url: 'https://192.168.10.162:3004' },
+  { project: 'SPIEF Connect', projectName: 'spief_connect', scope: 'Локально', environment: 'dev', url: 'https://192.168.10.162:3005' },
+  { project: 'dev_check', projectName: 'dev_check', scope: 'Локально', environment: null, url: 'https://192.168.10.162:3006' },
 ]
 
 function checkEndpoint(endpoint: CertificateEndpoint): Promise<CertificateCheck> {

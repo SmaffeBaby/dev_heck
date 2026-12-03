@@ -13,6 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ProjectDeleteProjectNameRouteImport } from './routes/project-delete.$projectName'
+import { Route as ProjectPreviewProjectNameRouteImport } from './routes/project-preview.$projectName'
+import { Route as ProjectsNewRouteImport } from './routes/projects.new'
 import { Route as ProjectsEnvironmentProjectNameRouteImport } from './routes/projects.$environment.$projectName'
 
 const IndexRoute = IndexRouteImport.update({
@@ -35,6 +38,23 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProjectDeleteProjectNameRoute =
+  ProjectDeleteProjectNameRouteImport.update({
+    id: '/project-delete/$projectName',
+    path: '/project-delete/$projectName',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ProjectPreviewProjectNameRoute =
+  ProjectPreviewProjectNameRouteImport.update({
+    id: '/project-preview/$projectName',
+    path: '/project-preview/$projectName',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ProjectsNewRoute = ProjectsNewRouteImport.update({
+  id: '/projects/new',
+  path: '/projects/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjectsEnvironmentProjectNameRoute =
   ProjectsEnvironmentProjectNameRouteImport.update({
     id: '/projects/$environment/$projectName',
@@ -47,6 +67,9 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/api/health': typeof ApiHealthRoute
+  '/project-delete/$projectName': typeof ProjectDeleteProjectNameRoute
+  '/project-preview/$projectName': typeof ProjectPreviewProjectNameRoute
+  '/projects/new': typeof ProjectsNewRoute
   '/projects/$environment/$projectName': typeof ProjectsEnvironmentProjectNameRoute
 }
 export interface FileRoutesByTo {
@@ -54,6 +77,9 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/api/health': typeof ApiHealthRoute
+  '/project-delete/$projectName': typeof ProjectDeleteProjectNameRoute
+  '/project-preview/$projectName': typeof ProjectPreviewProjectNameRoute
+  '/projects/new': typeof ProjectsNewRoute
   '/projects/$environment/$projectName': typeof ProjectsEnvironmentProjectNameRoute
 }
 export interface FileRoutesById {
@@ -62,6 +88,9 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/api/health': typeof ApiHealthRoute
+  '/project-delete/$projectName': typeof ProjectDeleteProjectNameRoute
+  '/project-preview/$projectName': typeof ProjectPreviewProjectNameRoute
+  '/projects/new': typeof ProjectsNewRoute
   '/projects/$environment/$projectName': typeof ProjectsEnvironmentProjectNameRoute
 }
 export interface FileRouteTypes {
@@ -71,6 +100,9 @@ export interface FileRouteTypes {
     | '/login'
     | '/logout'
     | '/api/health'
+    | '/project-delete/$projectName'
+    | '/project-preview/$projectName'
+    | '/projects/new'
     | '/projects/$environment/$projectName'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -78,6 +110,9 @@ export interface FileRouteTypes {
     | '/login'
     | '/logout'
     | '/api/health'
+    | '/project-delete/$projectName'
+    | '/project-preview/$projectName'
+    | '/projects/new'
     | '/projects/$environment/$projectName'
   id:
     | '__root__'
@@ -85,6 +120,9 @@ export interface FileRouteTypes {
     | '/login'
     | '/logout'
     | '/api/health'
+    | '/project-delete/$projectName'
+    | '/project-preview/$projectName'
+    | '/projects/new'
     | '/projects/$environment/$projectName'
   fileRoutesById: FileRoutesById
 }
@@ -93,6 +131,9 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ProjectDeleteProjectNameRoute: typeof ProjectDeleteProjectNameRoute
+  ProjectPreviewProjectNameRoute: typeof ProjectPreviewProjectNameRoute
+  ProjectsNewRoute: typeof ProjectsNewRoute
   ProjectsEnvironmentProjectNameRoute: typeof ProjectsEnvironmentProjectNameRoute
 }
 
@@ -126,6 +167,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/project-delete/$projectName': {
+      id: '/project-delete/$projectName'
+      path: '/project-delete/$projectName'
+      fullPath: '/project-delete/$projectName'
+      preLoaderRoute: typeof ProjectDeleteProjectNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/project-preview/$projectName': {
+      id: '/project-preview/$projectName'
+      path: '/project-preview/$projectName'
+      fullPath: '/project-preview/$projectName'
+      preLoaderRoute: typeof ProjectPreviewProjectNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/projects/new': {
+      id: '/projects/new'
+      path: '/projects/new'
+      fullPath: '/projects/new'
+      preLoaderRoute: typeof ProjectsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projects/$environment/$projectName': {
       id: '/projects/$environment/$projectName'
       path: '/projects/$environment/$projectName'
@@ -141,6 +203,9 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ProjectDeleteProjectNameRoute: ProjectDeleteProjectNameRoute,
+  ProjectPreviewProjectNameRoute: ProjectPreviewProjectNameRoute,
+  ProjectsNewRoute: ProjectsNewRoute,
   ProjectsEnvironmentProjectNameRoute: ProjectsEnvironmentProjectNameRoute,
 }
 export const routeTree = rootRouteImport

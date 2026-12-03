@@ -12,10 +12,6 @@ from pathlib import Path
 GROUP = sys.argv[1]
 PASSWORD = sys.stdin.readline()
 HOME = Path.home()
-ALIASES = {
-    'photobank': ['/var/lib/photobank-deploy/releases'],
-    'spief_connect': ['/var/lib/spief-connect-deploy/releases', '/var/lib/spief-connect-supabase'],
-}
 MANIFESTS = {'package.json', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'go.mod', 'composer.json',
              'requirements.txt', 'pyproject.toml', 'Cargo.toml', 'tauri.conf.json', 'Dockerfile',
              'compose.yaml', 'docker-compose.yml'}
@@ -40,16 +36,19 @@ def run(args, elevated=False, timeout=7):
 
 def runtime():
     containers = run(['docker', 'ps', '--format', '{{json .}}'])
-    if containers.returncode:
+    elevated = containers.returncode != 0
+    if elevated:
         containers = run(['docker', 'ps', '--format', '{{json .}}'], True)
     if containers.returncode:
-        return None
+        return None, False
     rows = [json.loads(line) for line in containers.stdout.splitlines()]
     names = [row['Names'] for row in rows]
     if not names:
-        return rows
+        return rows, True
+    inspected = run(['docker', 'inspect', '--format', CONTAINER_METADATA_FORMAT, *names], elevated)
+    metadata = parse_container_metadata(inspected.stdout)
     args = ['docker', 'stats', '--no-stream', '--format', '{{json .}}', *names]
-    stats = run(args, True, 12)
+    stats = run(args, elevated, 12)
     usage = {}
     for line in stats.stdout.splitlines():
         row = json.loads(line)
@@ -60,7 +59,8 @@ def runtime():
             usage[row['Name']] = round(float(number) * (1024 if 'i' in unit else 1000) ** power)
     for row in rows:
         row['memory'] = usage.get(row['Names'])
-    return rows
+        row['metadata'] = metadata.get(row['Names'])
+    return rows, inspected.returncode == 0
 
 
 def manifests(path, elevated):
@@ -130,15 +130,19 @@ def project(path, container_rows):
         components.append({'name': child.name, 'path': str(child), 'diskBytes': disk.get(str(child)),
                            'stack': sorted({tag for file in child_files for tag in files[file]})})
 
-    roots = [str(path), *ALIASES.get(path.name, [])]
+    roots = project_roots(path)
     services = []
     for row in container_rows or []:
-        labels = dict(label.split('=', 1) for label in row['Labels'].split(',') if '=' in label)
-        directory = labels.get('com.docker.compose.project.working_dir', '')
-        if not any(directory == root or directory.startswith(root + '/') for root in roots):
+        metadata = row['metadata']
+        if metadata is None:
+            labels = dict(label.split('=', 1) for label in row['Labels'].split(',') if '=' in label)
+            if not container_belongs_to_project({'labels': labels, 'mounts': []}, roots):
+                continue
+        elif not container_belongs_to_project(metadata, roots):
             continue
         name, image = row['Names'], row['Image']
-        services.append({'name': name, 'image': image, 'memoryBytes': row.get('memory')})
+        ports = metadata['ports'] if metadata else {}
+        services.append({'name': name, 'image': image, 'memoryBytes': row.get('memory'), 'ports': ports})
         parts = re.split(r'[/:-]', image.lower())
         tags = {tag for token, tag in IMAGE_STACK.items() if token in parts}
         for tag in tags:
@@ -149,7 +153,9 @@ def project(path, container_rows):
 
     available = [service['memoryBytes'] for service in services if service['memoryBytes'] is not None]
     memory = None if container_rows is None or (services and not available) else sum(available)
+    preview = path / 'index.html'
     return {'name': path.name, 'path': str(path), 'diskBytes': disk.get(str(path)),
+            'hasPreview': GROUP == 'dev' and not preview.is_symlink() and preview.is_file(),
             'diskPartial': sizes.returncode != 0 and str(path) in disk,
             'memoryBytes': memory, 'memoryPartial': memory is not None and len(available) != len(services),
             'stack': sorted(evidence),
@@ -200,12 +206,13 @@ def cpu_percent():
 def collect():
     root = HOME / ('dev-projects' if GROUP == 'dev' else 'magnat')
     paths = sorted(path for path in root.iterdir() if path.is_dir() and not path.is_symlink()
-                   and not path.name.startswith('.'))[:32] if GROUP == 'dev' else [root]
-    rows = runtime()
+                   and not path.name.startswith('.')) if GROUP == 'dev' else [root]
+    rows, docker_ports_available = runtime()
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         projects = list(pool.map(lambda path: project(path, rows), paths))
     return {'hostname': socket.gethostname(), 'available': True, 'disks': volumes(),
-            'memory': server_memory(), 'cpuPercent': cpu_percent(), 'projects': projects}
+            'memory': server_memory(), 'cpuPercent': cpu_percent(),
+            'dockerPortsAvailable': docker_ports_available, 'projects': projects}
 
 
 print(json.dumps(collect(), ensure_ascii=True))

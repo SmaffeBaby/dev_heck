@@ -1,6 +1,7 @@
 import { Activity, CircleAlert, Database, Folder, FolderOpen, HardDrive, LayoutGrid, RefreshCw, ShieldCheck } from 'lucide-react'
 import { CapacityBar } from '../components/Dashboard/CapacityBar'
 import { CertificatesPanel } from '../components/Dashboard/CertificatesPanel'
+import { ProjectPortsPanel } from '../components/Dashboard/ProjectPortsPanel'
 import { ProjectsTable } from '../components/Dashboard/ProjectsTable'
 import { VirtualMachineCard } from '../components/Dashboard/VirtualMachineCard'
 import { DashboardSidebar } from '../components/shared/DashboardSidebar'
@@ -15,7 +16,7 @@ function percent(part: number, total: number) {
 
 export function DashboardPage() {
   const {
-    inventory, email, selection, setSelection, query, setQuery, sort, setSort,
+    inventory, email, removed, selection, setSelection, query, setQuery, sort, setSort,
     refreshing, failedRefresh, active, certificates, capacity, hasDiskData, online, count,
     groups, visibleCount, refresh,
   } = useDashboardPage()
@@ -87,7 +88,9 @@ export function DashboardPage() {
             <div className="machine-grid">{active.map(host => <VirtualMachineCard key={host.id} host={host} />)}</div>
           </section>
 
-          <ProjectsTable groups={groups} visibleCount={visibleCount} query={query} onQueryChange={setQuery} sort={sort} onSortChange={setSort} />
+          {removed && <p id="project-removed" className="dash-notice" role="status">Проект <strong>{removed}</strong> перемещён в <code>~/dev-projects/.trash</code>.</p>}
+          <ProjectsTable groups={groups} certificates={certificates} canCreate={selection !== 'crm'} visibleCount={visibleCount} query={query} onQueryChange={setQuery} sort={sort} onSortChange={setSort} />
+          <ProjectPortsPanel hosts={active} certificates={certificates} />
           <CertificatesPanel endpoints={certificates} checkedAt={inventory.updatedAt} />
         </div>
       </main>

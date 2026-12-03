@@ -18,6 +18,7 @@ export interface Service {
   name: string
   image: string
   memoryBytes: number | null
+  ports: Record<string, { HostIp: string; HostPort: string }[] | null>
 }
 
 export interface TechnologySources {
@@ -26,6 +27,7 @@ export interface TechnologySources {
 }
 
 export interface Project extends Component {
+  hasPreview: boolean
   diskPartial: boolean
   memoryBytes: number | null
   memoryPartial: boolean
@@ -42,11 +44,13 @@ export interface Host {
   disks: Disk[]
   memory: { totalBytes: number; usedBytes: number } | null
   cpuPercent: number | null
+  dockerPortsAvailable: boolean
   projects: Project[]
 }
 
 export interface CertificateEndpoint {
   project: string
+  projectName: string
   scope: 'Сервер' | 'Локально'
   environment: Environment | null
   url: string
