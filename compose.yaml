@@ -43,6 +43,10 @@ services:
     build:
       <<: *app-build
       target: backend
+    env_file:
+      - path: .env.server-inventory.local
+        required: false
+        format: raw
     environment:
       VITE_SUPABASE_URL: /supabase
       VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY}

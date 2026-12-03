@@ -1,0 +1,172 @@
+import concurrent.futures
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+
+GROUP = sys.argv[1]
+PASSWORD = sys.stdin.readline()
+HOME = Path.home()
+ALIASES = {
+    'photobank': ['/var/lib/photobank-deploy/releases'],
+    'spief_connect': ['/var/lib/spief-connect-deploy/releases', '/var/lib/spief-connect-supabase'],
+}
+MANIFESTS = {'package.json', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'go.mod', 'composer.json',
+             'requirements.txt', 'pyproject.toml', 'Cargo.toml', 'tauri.conf.json', 'Dockerfile',
+             'compose.yaml', 'docker-compose.yml'}
+EXCLUDED = {'.git', 'node_modules', '.output', 'vendor', 'dist', 'build', 'volumes', 'data', 'target', 'supabase'}
+JS_STACK = {'@tanstack/react-start': 'TanStack Start', 'next': 'Next.js', 'nuxt': 'Nuxt', 'react': 'React',
+            'vue': 'Vue', 'typescript': 'TypeScript', 'vite': 'Vite', 'tailwindcss': 'Tailwind CSS',
+            '@supabase/supabase-js': 'Supabase', 'express': 'Express', '@nestjs/core': 'NestJS'}
+IMAGE_STACK = {'postgres': 'PostgreSQL', 'supabase': 'Supabase', 'nginx': 'Nginx', 'rabbitmq': 'RabbitMQ',
+               'caddy': 'Caddy', 'ollama': 'Ollama', 'redis': 'Redis', 'minio': 'MinIO', 'rustfs': 'RustFS'}
+
+
+def run(args, elevated=False, timeout=7):
+    command = ['sudo', '-S', '-p', '', '--', *args] if elevated else args
+    try:
+        return subprocess.run(command, input=PASSWORD if elevated else '', capture_output=True,
+                              text=True, errors='replace', timeout=timeout, env={**os.environ, 'LC_ALL': 'C'})
+    except (OSError, subprocess.TimeoutExpired):
+        return subprocess.CompletedProcess(args, 1, '')
+
+
+def runtime():
+    containers = run(['docker', 'ps', '--format', '{{json .}}'])
+    if containers.returncode:
+        containers = run(['docker', 'ps', '--format', '{{json .}}'], True)
+    if containers.returncode:
+        return None
+    rows = [json.loads(line) for line in containers.stdout.splitlines()]
+    names = [row['Names'] for row in rows]
+    if not names:
+        return rows
+    args = ['docker', 'stats', '--no-stream', '--format', '{{json .}}', *names]
+    stats = run(args, True, 12)
+    usage = {}
+    for line in stats.stdout.splitlines():
+        row = json.loads(line)
+        match = re.match(r'^([0-9.]+)\s*([KMGTPE]?i?B)', row.get('MemUsage', ''))
+        if match:
+            number, unit = match.groups()
+            power = 'KMGTPE'.find(unit[0]) + 1 if unit != 'B' else 0
+            usage[row['Name']] = round(float(number) * (1024 if 'i' in unit else 1000) ** power)
+    for row in rows:
+        row['memory'] = usage.get(row['Names'])
+    return rows
+
+
+def manifests(path, elevated):
+    match_names = []
+    for name in sorted(MANIFESTS):
+        if match_names:
+            match_names.append('-o')
+        match_names.extend(['-name', name])
+    skip_dirs = []
+    for name in sorted(EXCLUDED):
+        if skip_dirs:
+            skip_dirs.append('-o')
+        skip_dirs.extend(['-name', name])
+    result = run(['find', str(path), '-maxdepth', '2', '(', *skip_dirs, ')', '-prune', '-o',
+                  '-type', 'f', '(', *match_names, ')', '-print0'], elevated)
+    return [Path(name) for name in result.stdout.split('\0') if name]
+
+
+def stack(files, elevated):
+    result = set()
+    known = {'pom.xml': ('Java', 'Maven'), 'build.gradle': ('JVM', 'Gradle'),
+             'build.gradle.kts': ('JVM', 'Gradle'), 'go.mod': ('Go',), 'Cargo.toml': ('Rust',),
+             'composer.json': ('PHP', 'Composer'), 'requirements.txt': ('Python',),
+             'pyproject.toml': ('Python',), 'tauri.conf.json': ('Tauri',), 'Dockerfile': ('Docker',),
+             'compose.yaml': ('Docker',), 'docker-compose.yml': ('Docker',)}
+    for file in files:
+        result.update(known.get(file.name, ()))
+        if file.name not in {'package.json', 'pom.xml'}:
+            continue
+        content = run(['head', '-c', '262144', '--', str(file)], elevated).stdout
+        if file.name == 'pom.xml':
+            if 'spring-boot' in content:
+                result.add('Spring Boot')
+            continue
+        result.add('Node.js')
+        try:
+            package = json.loads(content)
+            if isinstance(package, dict):
+                deps = set(package.get('dependencies') or {}) | set(package.get('devDependencies') or {})
+                result.update(tag for name, tag in JS_STACK.items() if name in deps)
+        except (TypeError, ValueError):
+            pass
+    return result
+
+
+def project(path, container_rows):
+    elevated = not os.access(path, os.R_OK | os.X_OK)
+    files = manifests(path, elevated)
+    technologies = stack(files, elevated)
+    sizes = run(['nice', '-n', '15', 'du', '-x', '-B1', '--max-depth=1', '-0', '--', str(path)], elevated, 18)
+    disk = {}
+    for line in sizes.stdout.split('\0'):
+        size, sep, name = line.partition('\t')
+        if sep and size.isdecimal():
+            disk[name] = int(size)
+    components = []
+    for child in sorted({file.parent for file in files if file.parent.parent == path}):
+        child_files = [file for file in files if file.parent == child]
+        if {file.name for file in child_files} <= {'Dockerfile', 'compose.yaml', 'docker-compose.yml'}:
+            continue
+        components.append({'name': child.name, 'path': str(child), 'diskBytes': disk.get(str(child)),
+                           'stack': sorted(stack(child_files, elevated))})
+
+    roots = [str(path), *ALIASES.get(path.name, [])]
+    services = []
+    for row in container_rows or []:
+        labels = dict(label.split('=', 1) for label in row['Labels'].split(',') if '=' in label)
+        directory = labels.get('com.docker.compose.project.working_dir', '')
+        if not any(directory == root or directory.startswith(root + '/') for root in roots):
+            continue
+        name, image = row['Names'], row['Image']
+        services.append({'name': name, 'image': image, 'memoryBytes': row.get('memory')})
+        parts = re.split(r'[/:-]', image.lower())
+        technologies.add('Docker')
+        technologies.update(tag for token, tag in IMAGE_STACK.items() if token in parts)
+
+    available = [service['memoryBytes'] for service in services if service['memoryBytes'] is not None]
+    memory = None if container_rows is None or (services and not available) else sum(available)
+    return {'name': path.name, 'path': str(path), 'diskBytes': disk.get(str(path)),
+            'diskPartial': sizes.returncode != 0 and str(path) in disk,
+            'memoryBytes': memory, 'memoryPartial': memory is not None and len(available) != len(services),
+            'stack': sorted(technologies), 'components': components, 'services': sorted(services, key=lambda row: row['name'])}
+
+
+def volumes():
+    result = run(['df', '-l', '-B1', '--output=source,size,used,avail,target'])
+    disks = []
+    for line in result.stdout.splitlines()[1:]:
+        source, total, used, free, path = line.split(maxsplit=4)
+        if source.startswith('/dev/') and not source.startswith('/dev/loop'):
+            disks.append({'path': path, 'totalBytes': int(total), 'usedBytes': int(used), 'freeBytes': int(free)})
+    return sorted(disks, key=lambda row: row['path'])
+
+
+def server_memory():
+    text = Path('/proc/meminfo').read_text()
+    memory = {key: int(value) * 1024 for key, value in re.findall(r'^(MemTotal|MemAvailable):\s+(\d+)', text, re.M)}
+    return {'totalBytes': memory['MemTotal'], 'usedBytes': memory['MemTotal'] - memory['MemAvailable']}
+
+
+def collect():
+    root = HOME / ('dev-projects' if GROUP == 'dev' else 'magnat')
+    paths = sorted(path for path in root.iterdir() if path.is_dir() and not path.is_symlink()
+                   and not path.name.startswith('.'))[:32] if GROUP == 'dev' else [root]
+    rows = runtime()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        projects = list(pool.map(lambda path: project(path, rows), paths))
+    return {'hostname': socket.gethostname(), 'available': True, 'disks': volumes(),
+            'memory': server_memory(), 'projects': projects}
+
+
+print(json.dumps(collect(), ensure_ascii=True))
