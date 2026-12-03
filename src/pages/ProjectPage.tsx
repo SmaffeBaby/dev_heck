@@ -1,9 +1,10 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, Box, Braces, CircleAlert, ExternalLink, Folder, LayoutGrid, Server, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Box, Braces, CircleAlert, ExternalLink, FileText, Folder, LayoutGrid, Server, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { DeleteProjectDialog } from '../components/Project/DeleteProjectDialog'
 import { ProjectContainers } from '../components/Project/ProjectContainers'
 import { ProjectPublication } from '../components/Project/ProjectPublication'
+import { ProjectPrompts } from '../components/Project/ProjectPrompts'
 import { ProjectOverview } from '../components/Project/ProjectOverview'
 import { ProjectStack } from '../components/Project/ProjectStack'
 import { DashboardSidebar } from '../components/shared/DashboardSidebar'
@@ -12,7 +13,7 @@ import { deleteProjectErrors } from '../utils/Project/deleteProject'
 import { isProjectName } from '../utils/shared/projectName'
 
 export function ProjectPage() {
-  const { email, host, project, projects, projectName, tab: requestedTab, section, deleteError } = useProjectPage()
+  const { email, host, project, projects, projectName, deploymentAccess, tab: requestedTab, section, deleteError } = useProjectPage()
   const navigate = useNavigate({ from: '/projects/$environment/$projectName' })
   const [justPublished, setJustPublished] = useState<{ name: string; url: string }>()
   const publishedUrl = project?.publishedUrl ?? (host.id === 'dev' && justPublished?.name === projectName ? justPublished.url : undefined)
@@ -43,6 +44,7 @@ export function ProjectPage() {
                 <Link from="/projects/$environment/$projectName" to="." search={{}} activeOptions={{ exact: true }} aria-current={tab === 'overview' ? 'page' : undefined}><LayoutGrid size={17} /> Обзор</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'containers' }} activeOptions={{ exact: true }} aria-current={tab === 'containers' ? 'page' : undefined}><Box size={17} /> Контейнеры</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'stack', section }} activeOptions={{ exact: true }} aria-current={tab === 'stack' ? 'page' : undefined}><Braces size={17} /> Стек</Link>
+                <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'prompts' }} activeOptions={{ exact: true }} aria-current={tab === 'prompts' ? 'page' : undefined}><FileText size={17} /> Промты</Link>
                 {canPublish && <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'publish' }} activeOptions={{ exact: true }} aria-current={tab === 'publish' ? 'page' : undefined}><ShieldCheck size={17} /> Публикация</Link>}
               </nav>
               {tab === 'overview' && <ProjectOverview project={project} />}
@@ -52,6 +54,7 @@ export function ProjectPage() {
                 void navigate({ to: '.', search: {}, replace: true })
               }} />}
               {tab === 'stack' && <ProjectStack project={project} section={section} />}
+              {tab === 'prompts' && <ProjectPrompts key={`${host.id}/${projectName}`} project={project} environment={host.id} access={deploymentAccess} />}
             </>
           ) : <p className="project-empty">Данные окружения пока недоступны.</p>}
         </div>

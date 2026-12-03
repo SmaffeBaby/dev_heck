@@ -11,11 +11,12 @@ export const stackSections = {
 
 export type StackSection = keyof typeof stackSections
 
-export function parseProjectSearch(search: Record<string, unknown>): { tab?: 'containers' | 'stack' | 'publish'; section?: StackSection; deleteError?: DeleteProjectError } {
+export function parseProjectSearch(search: Record<string, unknown>): { tab?: 'containers' | 'stack' | 'prompts' | 'publish'; section?: StackSection; deleteError?: DeleteProjectError } {
   const deleteError = parseDeleteProjectError(search.deleteError)
   if (deleteError) return { deleteError }
   if (search.tab === 'publish') return { tab: 'publish' }
   if (search.tab === 'containers') return { tab: 'containers' }
+  if (search.tab === 'prompts') return { tab: 'prompts' }
   if (search.tab !== 'stack') return {}
   const section = search.section
   return typeof section === 'string' && Object.hasOwn(stackSections, section)
