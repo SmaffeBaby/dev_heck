@@ -20,12 +20,18 @@ export interface Service {
   memoryBytes: number | null
 }
 
+export interface TechnologySources {
+  manifests: string[]
+  containers: string[]
+}
+
 export interface Project extends Component {
   diskPartial: boolean
   memoryBytes: number | null
   memoryPartial: boolean
   components: Component[]
   services: Service[]
+  technologySources: Record<string, TechnologySources>
 }
 
 export interface Host {

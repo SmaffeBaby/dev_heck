@@ -20,7 +20,9 @@ MANIFESTS = {'package.json', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'go.
              'requirements.txt', 'pyproject.toml', 'Cargo.toml', 'tauri.conf.json', 'Dockerfile',
              'compose.yaml', 'docker-compose.yml'}
 EXCLUDED = {'.git', 'node_modules', '.output', 'vendor', 'dist', 'build', 'volumes', 'data', 'target', 'supabase'}
-JS_STACK = {'@tanstack/react-start': 'TanStack Start', 'next': 'Next.js', 'nuxt': 'Nuxt', 'react': 'React',
+JS_STACK = {'@tanstack/react-start': 'TanStack Start', '@tanstack/react-router': 'TanStack Router',
+            '@tanstack/react-query': 'TanStack Query', '@tanstack/vue-query': 'TanStack Query',
+            'next': 'Next.js', 'nuxt': 'Nuxt', 'nitro': 'Nitro', 'nitropack': 'Nitro', 'react': 'React',
             'vue': 'Vue', 'typescript': 'TypeScript', 'vite': 'Vite', 'tailwindcss': 'Tailwind CSS',
             '@supabase/supabase-js': 'Supabase', 'express': 'Express', '@nestjs/core': 'NestJS'}
 IMAGE_STACK = {'postgres': 'PostgreSQL', 'supabase': 'Supabase', 'nginx': 'Nginx', 'rabbitmq': 'RabbitMQ',
@@ -77,37 +79,43 @@ def manifests(path, elevated):
     return [Path(name) for name in result.stdout.split('\0') if name]
 
 
-def stack(files, elevated):
-    result = set()
-    known = {'pom.xml': ('Java', 'Maven'), 'build.gradle': ('JVM', 'Gradle'),
-             'build.gradle.kts': ('JVM', 'Gradle'), 'go.mod': ('Go',), 'Cargo.toml': ('Rust',),
-             'composer.json': ('PHP', 'Composer'), 'requirements.txt': ('Python',),
-             'pyproject.toml': ('Python',), 'tauri.conf.json': ('Tauri',), 'Dockerfile': ('Docker',),
-             'compose.yaml': ('Docker',), 'docker-compose.yml': ('Docker',)}
-    for file in files:
-        result.update(known.get(file.name, ()))
-        if file.name not in {'package.json', 'pom.xml'}:
-            continue
-        content = run(['head', '-c', '262144', '--', str(file)], elevated).stdout
-        if file.name == 'pom.xml':
-            if 'spring-boot' in content:
-                result.add('Spring Boot')
-            continue
-        result.add('Node.js')
-        try:
-            package = json.loads(content)
-            if isinstance(package, dict):
-                deps = set(package.get('dependencies') or {}) | set(package.get('devDependencies') or {})
-                result.update(tag for name, tag in JS_STACK.items() if name in deps)
-        except (TypeError, ValueError):
-            pass
+MANIFEST_STACK = {'pom.xml': ('Maven',), 'build.gradle': ('JVM', 'Gradle'),
+                  'build.gradle.kts': ('JVM', 'Gradle'), 'go.mod': ('Go',), 'Cargo.toml': ('Rust',),
+                  'composer.json': ('PHP', 'Composer'), 'requirements.txt': ('Python',),
+                  'pyproject.toml': ('Python',), 'tauri.conf.json': ('Tauri',), 'Dockerfile': ('Docker',),
+                  'compose.yaml': ('Docker',), 'docker-compose.yml': ('Docker',)}
+
+
+def manifest_stack(file, elevated):
+    result = set(MANIFEST_STACK.get(file.name, ()))
+    if file.name not in {'package.json', 'pom.xml'}:
+        return result
+    content = run(['head', '-c', '262144', '--', str(file)], elevated).stdout
+    if file.name == 'pom.xml':
+        if 'spring-boot' in content:
+            result.update(('Java', 'Spring Boot'))
+        elif file.parent.joinpath('src/main/java').is_dir() or '<maven.compiler.' in content:
+            result.add('Java')
+        return result
+
+    result.add('Node.js')
+    try:
+        package = json.loads(content)
+        if isinstance(package, dict):
+            deps = set(package.get('dependencies') or {}) | set(package.get('devDependencies') or {})
+            result.update(tag for name, tag in JS_STACK.items() if name in deps)
+    except (TypeError, ValueError):
+        pass
     return result
 
 
 def project(path, container_rows):
     elevated = not os.access(path, os.R_OK | os.X_OK)
-    files = manifests(path, elevated)
-    technologies = stack(files, elevated)
+    files = {file: manifest_stack(file, elevated) for file in manifests(path, elevated)}
+    evidence = {}
+    for file, tags in files.items():
+        for tag in tags:
+            evidence.setdefault(tag, {'manifests': [], 'containers': []})['manifests'].append(str(file.relative_to(path)))
     sizes = run(['nice', '-n', '15', 'du', '-x', '-B1', '--max-depth=1', '-0', '--', str(path)], elevated, 18)
     disk = {}
     for line in sizes.stdout.split('\0'):
@@ -120,7 +128,7 @@ def project(path, container_rows):
         if {file.name for file in child_files} <= {'Dockerfile', 'compose.yaml', 'docker-compose.yml'}:
             continue
         components.append({'name': child.name, 'path': str(child), 'diskBytes': disk.get(str(child)),
-                           'stack': sorted(stack(child_files, elevated))})
+                           'stack': sorted({tag for file in child_files for tag in files[file]})})
 
     roots = [str(path), *ALIASES.get(path.name, [])]
     services = []
@@ -132,15 +140,22 @@ def project(path, container_rows):
         name, image = row['Names'], row['Image']
         services.append({'name': name, 'image': image, 'memoryBytes': row.get('memory')})
         parts = re.split(r'[/:-]', image.lower())
-        technologies.add('Docker')
-        technologies.update(tag for token, tag in IMAGE_STACK.items() if token in parts)
+        tags = {tag for token, tag in IMAGE_STACK.items() if token in parts}
+        for tag in tags:
+            evidence.setdefault(tag, {'manifests': [], 'containers': []})['containers'].append(name)
+
+    if services and 'Docker' not in evidence:
+        evidence['Docker'] = {'manifests': [], 'containers': sorted(service['name'] for service in services)}
 
     available = [service['memoryBytes'] for service in services if service['memoryBytes'] is not None]
     memory = None if container_rows is None or (services and not available) else sum(available)
     return {'name': path.name, 'path': str(path), 'diskBytes': disk.get(str(path)),
             'diskPartial': sizes.returncode != 0 and str(path) in disk,
             'memoryBytes': memory, 'memoryPartial': memory is not None and len(available) != len(services),
-            'stack': sorted(technologies), 'components': components, 'services': sorted(services, key=lambda row: row['name'])}
+            'stack': sorted(evidence),
+            'technologySources': {tag: {'manifests': sorted(sources['manifests']), 'containers': sorted(sources['containers'])}
+                                  for tag, sources in evidence.items()},
+            'components': components, 'services': sorted(services, key=lambda row: row['name'])}
 
 
 def volumes():

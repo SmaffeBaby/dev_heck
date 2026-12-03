@@ -1,7 +1,7 @@
 import { redirect } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { readInventory } from './inventory.server'
-import { getCurrentUser } from './session'
+import { getCurrentUser } from '../auth/session'
 
 export const getDashboard = createServerFn({ method: 'GET' }).handler(async () => {
   const user = await getCurrentUser()

@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { getSupabaseServerConfig } from '../../lib/supabase/client.server'
+import { getSupabaseServerConfig } from '../../services/supabase/client.server'
 
 export const Route = createFileRoute('/api/health')({
   server: {

@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { Client } from 'ssh2'
 import { readCertificates } from './certificates.server'
-import type { Environment, Host, Inventory } from './inventory-types'
+import type { Environment, Host, Inventory } from '../../types/shared/inventory'
 
 const environments = [
   { id: 'dev', label: 'Dev-projects', hostname: 'dev-ubuntu-01' },

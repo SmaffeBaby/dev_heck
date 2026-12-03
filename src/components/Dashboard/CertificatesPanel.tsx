@@ -1,24 +1,7 @@
 import { ChevronDown, Download, ShieldCheck } from 'lucide-react'
-import type { CertificateCheck, TlsCertificate } from '../lib/inventory-types'
+import type { CertificateCheck, TlsCertificate } from '../../types/shared/inventory'
 
-const dateFormat = new Intl.DateTimeFormat('ru-RU', {
-  timeZone: 'Europe/Moscow',
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-})
-
-function certificatePeriod(certificate: TlsCertificate, checkedAt: string) {
-  if (checkedAt < certificate.validFrom) return 'Срок ещё не начался'
-  if (checkedAt >= certificate.validUntil) return 'Срок истёк'
-  return null
-}
-
-function endpointLabel(endpoint: CertificateCheck) {
-  return `${endpoint.project} · ${endpoint.scope}`
-}
+import { certificateDate, certificatePeriod, endpointLabel } from '../../utils/Dashboard/certificates'
 
 export function CertificatesPanel({ endpoints, checkedAt }: { endpoints: CertificateCheck[]; checkedAt: string }) {
   const groups = new Map<string, { certificate: TlsCertificate; sites: CertificateCheck[] }>()
@@ -53,7 +36,7 @@ export function CertificatesPanel({ endpoints, checkedAt }: { endpoints: Certifi
               </div>
               <p className="cert-dates">
                 {periodError ? <strong>{periodError}</strong> : 'Действует до'}{' '}
-                <time dateTime={certificate.validUntil}>{dateFormat.format(new Date(certificate.validUntil))} МСК</time>
+                <time dateTime={certificate.validUntil}>{certificateDate.format(new Date(certificate.validUntil))} МСК</time>
               </p>
               <ul className="cert-sites" aria-label="Сайты с этим сертификатом">
                 {sites.map(endpoint => (

@@ -1,7 +1,7 @@
 import { X509Certificate } from 'node:crypto'
 import { isIP } from 'node:net'
 import { connect } from 'node:tls'
-import type { CertificateCheck, CertificateEndpoint } from './inventory-types'
+import type { CertificateCheck, CertificateEndpoint } from '../../types/shared/inventory'
 
 const endpoints: CertificateEndpoint[] = [
   { project: 'Magnat', scope: 'Сервер', environment: 'crm', url: 'https://192.168.10.250' },

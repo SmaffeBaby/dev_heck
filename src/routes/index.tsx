@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { ServerDashboard } from '../components/ServerDashboard'
-import { getDashboard } from '../lib/dashboard'
+import { DashboardPage } from '../pages/DashboardPage'
+import { getDashboard } from '../services/inventory/dashboard'
 
 export const Route = createFileRoute('/')({
   loader: () => getDashboard(),
@@ -8,8 +8,3 @@ export const Route = createFileRoute('/')({
   head: () => ({ meta: [{ title: 'Обзор сервера · dev_check' }] }),
   component: DashboardPage,
 })
-
-function DashboardPage() {
-  const { inventory, user } = Route.useLoaderData()
-  return <ServerDashboard inventory={inventory} email={user.email} />
-}

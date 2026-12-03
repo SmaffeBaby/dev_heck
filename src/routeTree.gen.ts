@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ProjectsEnvironmentProjectNameRouteImport } from './routes/projects.$environment.$projectName'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +35,26 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProjectsEnvironmentProjectNameRoute =
+  ProjectsEnvironmentProjectNameRouteImport.update({
+    id: '/projects/$environment/$projectName',
+    path: '/projects/$environment/$projectName',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/api/health': typeof ApiHealthRoute
+  '/projects/$environment/$projectName': typeof ProjectsEnvironmentProjectNameRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/api/health': typeof ApiHealthRoute
+  '/projects/$environment/$projectName': typeof ProjectsEnvironmentProjectNameRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +62,30 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/api/health': typeof ApiHealthRoute
+  '/projects/$environment/$projectName': typeof ProjectsEnvironmentProjectNameRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/logout' | '/api/health'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/logout'
+    | '/api/health'
+    | '/projects/$environment/$projectName'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/logout' | '/api/health'
-  id: '__root__' | '/' | '/login' | '/logout' | '/api/health'
+  to:
+    | '/'
+    | '/login'
+    | '/logout'
+    | '/api/health'
+    | '/projects/$environment/$projectName'
+  id:
+    | '__root__'
+    | '/'
+    | '/login'
+    | '/logout'
+    | '/api/health'
+    | '/projects/$environment/$projectName'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +93,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ProjectsEnvironmentProjectNameRoute: typeof ProjectsEnvironmentProjectNameRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +126,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/projects/$environment/$projectName': {
+      id: '/projects/$environment/$projectName'
+      path: '/projects/$environment/$projectName'
+      fullPath: '/projects/$environment/$projectName'
+      preLoaderRoute: typeof ProjectsEnvironmentProjectNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +141,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ProjectsEnvironmentProjectNameRoute: ProjectsEnvironmentProjectNameRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
