@@ -1,4 +1,6 @@
 import errno
+import hashlib
+import json
 import os
 import re
 import stat
@@ -44,7 +46,7 @@ def create(root, name):
         return result.returncode
 
 
-def preview(root, name):
+def preview(root, name, *, digest=False, binding=None):
     try:
         root_fd = os.open(root, DIRECTORY_FLAGS)
         try:
@@ -68,8 +70,45 @@ def preview(root, name):
         if error.errno == errno.ELOOP:
             return 4
         raise
-    sys.stdout.buffer.write(content)
+    if binding is not None:
+        print(json.dumps({'port': int(binding), 'digest': hashlib.sha256(content).hexdigest()}))
+    elif digest:
+        print(hashlib.sha256(content).hexdigest())
+    else:
+        sys.stdout.buffer.write(content)
     return 0
+
+
+def publication_source(root, name, port=None):
+    if port is not None and (not re.fullmatch(r'[0-9]{1,5}', port) or not 1 <= int(port) <= 65535):
+        return 2
+    result = subprocess.run(
+        ['sudo', '-S', '-p', '', '--', 'docker', 'container', 'inspect', f'dev-check-{name}'],
+        input=sys.stdin.readline(), capture_output=True, text=True, timeout=7,
+    )
+    if result.returncode:
+        return 3 if 'No such container' in result.stderr else 1
+    container, = json.loads(result.stdout)
+    config = container['Config']
+    if not container['State']['Running'] or config['Image'] != 'nginx:alpine':
+        return 3
+    if (config.get('Labels') or {}).get('dev_check.project_path') != str(root / name):
+        return 3
+    bindings = container['NetworkSettings']['Ports'].get('80/tcp') or []
+    bound_ports = [binding.get('HostPort') for binding in bindings if binding.get('HostIp') == '172.29.250.3']
+    if (port is not None and port not in bound_ports) or (port is None and len(bound_ports) != 1):
+        return 3
+    mounts = container['Mounts']
+    if len(mounts) != 1:
+        return 3
+    mount = mounts[0]
+    if (mount['Type'] != 'bind' or mount['RW']
+            or mount['Source'] != str(root / name / 'index.html')
+            or mount['Destination'] != '/usr/share/nginx/html/index.html'):
+        return 3
+    if port is None:
+        return preview(root, name, binding=bound_ports[0])
+    return preview(root, name, digest=True)
 
 
 def archive(root, name):
@@ -115,14 +154,20 @@ def archive(root, name):
     return 0
 
 
-if len(sys.argv) != 3:
+if len(sys.argv) < 3:
     sys.exit(2)
-operation, name = sys.argv[1:]
+operation, name, *args = sys.argv[1:]
 if not 2 <= len(name) <= 48 or not re.fullmatch(r'[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*', name):
     sys.exit(2)
 root = Path.home() / 'dev-projects'
 if root.is_symlink() or not root.is_dir():
     sys.exit(1)
+if operation == 'publication-source' and len(args) == 1:
+    sys.exit(publication_source(root, name, args[0]))
+if operation == 'publication-binding' and not args:
+    sys.exit(publication_source(root, name))
+if args:
+    sys.exit(2)
 if operation == 'create':
     sys.exit(create(root, name))
 if operation == 'preview':

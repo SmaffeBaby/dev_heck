@@ -1,4 +1,6 @@
 import { runRemotePython } from '../ssh/runRemotePython.server'
+import { readPublicationPorts } from '../projects/publicationPorts.server'
+import { projectPublicationUrl } from '../../utils/Project/publication'
 import { readCertificates } from './certificates.server'
 import type { Host, Inventory } from '../../types/shared/inventory'
 
@@ -23,7 +25,16 @@ async function collectInventory(): Promise<Inventory> {
       return { ...environment, available: false, disks: [], memory: null, cpuPercent: null, dockerPortsAvailable: false, projects: [] }
     }
   })
-  const [hosts, certificates] = await Promise.all([Promise.all(hostChecks), readCertificates()])
+  const [hosts, certificates, published] = await Promise.all([
+    Promise.all(hostChecks), readCertificates(), readPublicationPorts('published'),
+  ])
+  for (const host of hosts) {
+    if (host.id !== 'dev') continue
+    for (const project of host.projects) {
+      const port = published?.get(project.name)
+      if (port !== undefined) project.publishedUrl = projectPublicationUrl(port)
+    }
+  }
   return { updatedAt: new Date().toISOString(), hosts, certificates }
 }
 

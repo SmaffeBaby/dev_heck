@@ -2,6 +2,7 @@ import type { CertificateCheck, Environment, Project } from '../../types/shared/
 import { isProjectName } from '../shared/projectName'
 
 export function projectWebsite(environment: Environment, project: Project, certificates: CertificateCheck[]) {
+  if (project.publishedUrl) return { url: project.publishedUrl, label: 'Сайт' }
   const endpoints = certificates.filter(endpoint => endpoint.environment === environment && endpoint.projectName === project.name)
   const server = endpoints.find(endpoint => endpoint.scope === 'Сервер')
   const reachable = server?.certificate ? server : endpoints.find(endpoint => endpoint.certificate)

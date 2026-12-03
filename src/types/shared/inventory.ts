@@ -28,6 +28,7 @@ export interface TechnologySources {
 
 export interface Project extends Component {
   hasPreview: boolean
+  publishedUrl?: string
   diskPartial: boolean
   memoryBytes: number | null
   memoryPartial: boolean

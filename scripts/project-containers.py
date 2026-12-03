@@ -29,6 +29,6 @@ def container_belongs_to_project(container, roots):
 def parse_container_metadata(output):
     containers = {}
     for line in output.splitlines():
-        _, name, labels, ports, mounts = (json.loads(field) for field in line.split('\t'))
-        containers[name.lstrip('/')] = {'labels': labels or {}, 'ports': ports or {}, 'mounts': mounts or []}
+        container_id, name, labels, ports, mounts = (json.loads(field) for field in line.split('\t'))
+        containers[name.lstrip('/')] = {'id': container_id, 'labels': labels or {}, 'ports': ports or {}, 'mounts': mounts or []}
     return containers

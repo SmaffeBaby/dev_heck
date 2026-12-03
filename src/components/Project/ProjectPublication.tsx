@@ -1,8 +1,12 @@
-import { Copy, ExternalLink, ShieldCheck } from 'lucide-react'
+import { ExternalLink, ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
 import { useProjectPublication } from '../../composables/Project/useProjectPublication'
+import { getWindowsForwardingCommands } from '../../utils/Project/publication'
 
-export function ProjectPublication({ name }: { name: string }) {
-  const { guide, copyStatus, copyPrompt } = useProjectPublication(name)
+export function ProjectPublication({ name, onPublished }: { name: string; onPublished: (url: string) => void }) {
+  const { guide, publication, publish } = useProjectPublication(name, onPublished)
+  const [port, setPort] = useState('')
+  const pending = publication.status === 'pending'
 
   return (
     <div className="publication-panel">
@@ -15,7 +19,7 @@ export function ProjectPublication({ name }: { name: string }) {
       </section>
       <section className="project-info-card publication-guide">
         <h2>Публикация через существующий Caddy</h2>
-        <p>Чтобы открывать стартовую страницу по адресу <code>{guide.url}</code>, используйте существующий HTTPS-прокси CRM. Порт 443 на Windows уже направлен на него. Изменения применяются вручную.</p>
+        <p>Стартовая страница откроется по адресу <code>https://192.168.10.250:&lt;порт&gt;/</code>.</p>
         <ol>
           <li>
             <h3>Запустите статическую страницу на Dev</h3>
@@ -24,22 +28,31 @@ export function ProjectPublication({ name }: { name: string }) {
             <pre><code>{guide.start}</code></pre>
           </li>
           <li>
-            <h3>Подготовьте маршрут в CRM</h3>
-            <p>Подставьте полученный номер вместо <code>PORT</code> в проверку и блок Caddy. Продолжайте после того, как проверка вернёт стартовую страницу. Вставьте блок в существующий сайт <code>https://192.168.10.250</code> перед общим обработчиком запросов.</p>
-            <pre><code>ssh -p 2222 magnat@192.168.10.250</code></pre>
-            <pre><code>{guide.candidate}</code></pre>
-            <pre><code>{guide.caddy}</code></pre>
+            <h3>Опубликуйте страницу</h3>
+            <form className="publication-form" method="post" action={`/project-publish/${name}`} onSubmit={publish}>
+              <label>
+                Порт из шага 1
+                <input name="port" inputMode="numeric" pattern="[0-9]{1,5}" maxLength={5} placeholder="32768" required disabled={pending}
+                  value={port} onChange={(event) => setPort(event.currentTarget.value)} />
+              </label>
+              <button type="submit" className="project-primary" disabled={pending}>
+                {pending ? 'Публикация…' : 'Опубликовать'}
+              </button>
+            </form>
+            <div role="status">
+              {pending && <p>Проверяем контейнер и настраиваем маршрут в Caddy.</p>}
+              {publication.status === 'awaitingForwarding' && (
+                <p>Маршрут Caddy готов. Если порт <code>{publication.port}</code> ещё не проброшен, выполните команды из шага 3.</p>
+              )}
+            </div>
+            {publication.status === 'error' && <p className="dash-alert" role="alert">{publication.error}</p>}
           </li>
           <li>
-            <h3>Проверьте конфигурацию и откройте страницу</h3>
-            <p>В той же SSH-сессии примените конфигурацию после проверки. Копия исходного Caddyfile сохранится рядом с ним.</p>
-            <pre><code>{guide.reload}</code></pre>
-            <p><a href={guide.url} target="_blank" rel="noreferrer">{guide.url}</a></p>
+            <h3>Откройте порт на Windows Server при первой публикации</h3>
+            <p>Для нового порта запустите PowerShell от имени администратора на сервере <code>192.168.10.250</code>. Команды пробросят порт в Caddy и разрешат подключения из офисной сети. После этого снова нажмите «Опубликовать».</p>
+            <pre><code>{getWindowsForwardingCommands(port)}</code></pre>
           </li>
         </ol>
-        <button className="refresh-button" type="button" onClick={copyPrompt}><Copy size={16} /> Скопировать промпт для ChatGPT</button>
-        {copyStatus === 'copied' && <p role="status">Промпт скопирован.</p>}
-        {copyStatus === 'manual' && <textarea aria-label="Промпт для ChatGPT" readOnly value={guide.prompt} rows={7} />}
       </section>
     </div>
   )

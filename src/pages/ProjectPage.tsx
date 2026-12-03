@@ -1,5 +1,6 @@
-import { Link } from '@tanstack/react-router'
-import { ArrowLeft, Box, Braces, CircleAlert, Folder, LayoutGrid, Server, ShieldCheck } from 'lucide-react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { ArrowLeft, Box, Braces, CircleAlert, ExternalLink, Folder, LayoutGrid, Server, ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
 import { DeleteProjectDialog } from '../components/Project/DeleteProjectDialog'
 import { ProjectContainers } from '../components/Project/ProjectContainers'
 import { ProjectPublication } from '../components/Project/ProjectPublication'
@@ -11,9 +12,13 @@ import { deleteProjectErrors } from '../utils/Project/deleteProject'
 import { isProjectName } from '../utils/shared/projectName'
 
 export function ProjectPage() {
-  const { email, host, project, projects, projectName, tab, section, deleteError } = useProjectPage()
+  const { email, host, project, projects, projectName, tab: requestedTab, section, deleteError } = useProjectPage()
+  const navigate = useNavigate({ from: '/projects/$environment/$projectName' })
+  const [justPublished, setJustPublished] = useState<{ name: string; url: string }>()
+  const publishedUrl = project?.publishedUrl ?? (host.id === 'dev' && justPublished?.name === projectName ? justPublished.url : undefined)
 
-  const hasPreview = project?.hasPreview && isProjectName(projectName)
+  const canPublish = project?.hasPreview && isProjectName(projectName) && !publishedUrl
+  const tab = requestedTab === 'publish' && !canPublish ? 'overview' : requestedTab
 
   return (
     <div className="dashboard-shell">
@@ -26,20 +31,26 @@ export function ProjectPage() {
               <h1>{projectName}</h1>
               <div className="project-context"><span><Server size={15} /> {host.label} · {host.hostname}</span>{project && <code><Folder size={15} /> {project.path}</code>}</div>
             </div>
-            {project && host.id === 'dev' && isProjectName(projectName) && <DeleteProjectDialog key={projectName} name={projectName} />}
+            <div className="project-controls">
+              {publishedUrl && <a className="project-primary" href={publishedUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} /> Открыть сайт</a>}
+              {project && host.id === 'dev' && isProjectName(projectName) && <DeleteProjectDialog key={projectName} name={projectName} />}
+            </div>
           </header>
-          {deleteError && <p className="dash-alert" role="alert"><CircleAlert size={18} /> {deleteProjectErrors[deleteError]}</p>}
+          {deleteError && <p className="dash-alert" role="alert"><CircleAlert size={18} /> {deleteProjectErrors[deleteError]} {deleteError === 'active' && <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'containers' }}>К контейнерам</Link>}</p>}
           {project ? (
             <>
               <nav className="project-tabs" aria-label="Разделы проекта">
                 <Link from="/projects/$environment/$projectName" to="." search={{}} activeOptions={{ exact: true }} aria-current={tab === 'overview' ? 'page' : undefined}><LayoutGrid size={17} /> Обзор</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'containers' }} activeOptions={{ exact: true }} aria-current={tab === 'containers' ? 'page' : undefined}><Box size={17} /> Контейнеры</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'stack', section }} activeOptions={{ exact: true }} aria-current={tab === 'stack' ? 'page' : undefined}><Braces size={17} /> Стек</Link>
-                {hasPreview && <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'publish' }} activeOptions={{ exact: true }} aria-current={tab === 'publish' ? 'page' : undefined}><ShieldCheck size={17} /> Публикация</Link>}
+                {canPublish && <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'publish' }} activeOptions={{ exact: true }} aria-current={tab === 'publish' ? 'page' : undefined}><ShieldCheck size={17} /> Публикация</Link>}
               </nav>
-              {(tab === 'overview' || (tab === 'publish' && !hasPreview)) && <ProjectOverview project={project} />}
-              {tab === 'containers' && <ProjectContainers project={project} />}
-              {tab === 'publish' && hasPreview && <ProjectPublication key={projectName} name={projectName} />}
+              {tab === 'overview' && <ProjectOverview project={project} />}
+              {tab === 'containers' && <ProjectContainers key={`${host.id}/${projectName}`} environment={host.id} project={project} />}
+              {tab === 'publish' && canPublish && <ProjectPublication key={projectName} name={projectName} onPublished={(url) => {
+                setJustPublished({ name: projectName, url })
+                void navigate({ to: '.', search: {}, replace: true })
+              }} />}
               {tab === 'stack' && <ProjectStack project={project} section={section} />}
             </>
           ) : <p className="project-empty">Данные окружения пока недоступны.</p>}

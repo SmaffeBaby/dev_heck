@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { StringDecoder } from 'node:string_decoder'
 import { Client } from 'ssh2'
 import type { Environment } from '../../types/shared/inventory'
 
@@ -11,9 +12,9 @@ function shellQuote(value: string) {
 
 export async function runRemotePython(
   id: Environment,
-  file: 'server-inventory.py' | 'dev-projects.py' | 'dev-trash.py',
+  file: 'server-inventory.py' | 'dev-projects.py' | 'dev-trash.py' | 'publish-project.py' | 'container-actions.py',
   args: string[],
-  options: { timeout: number; passSudoPassword?: boolean },
+  options: { timeout: number; passSudoPassword?: boolean; onLine?: (line: string) => void },
 ): Promise<{ code: number; output: string }> {
   const prefix = `INVENTORY_${id.toUpperCase()}_`
   const host = process.env.INVENTORY_HOST
@@ -24,15 +25,18 @@ export async function runRemotePython(
   if (!host || !Number.isInteger(port) || port < 1 || port > 65_535 || !username || !password || !key.length) {
     throw new Error('Missing inventory SSH configuration')
   }
-  const files = file === 'dev-trash.py' ? [file] : ['project-containers.py', file]
+  const files = file === 'dev-trash.py' || file === 'publish-project.py' ? [file] : ['project-containers.py', file]
   const sources = await Promise.all(files.map(name => readFile(`scripts/${name}`, 'utf8')))
   const script = sources.join('\n')
-  const command = `timeout ${options.timeout}s python3 -c ${shellQuote(script)} ${args.map(shellQuote).join(' ')}`
+  const runner = file === 'publish-project.py' ? 'sudo -S -p \'\' -- python3' : 'python3'
+  const command = `timeout ${options.timeout}s ${runner} -c ${shellQuote(script)} ${args.map(shellQuote).join(' ')}`
 
   return new Promise((resolve, reject) => {
     const client = new Client()
     const timer = setTimeout(fail, (options.timeout + 9) * 1000)
     const chunks: Buffer[] = []
+    const decoder = options.onLine ? new StringDecoder('utf8') : null
+    let partial = ''
     let size = 0
     let settled = false
 
@@ -56,11 +60,20 @@ export async function runRemotePython(
           size += chunk.length
           if (size > MAX_OUTPUT) return fail()
           chunks.push(chunk)
+          if (decoder && options.onLine) {
+            const lines = (partial + decoder.write(chunk)).split('\n')
+            partial = lines.pop() ?? ''
+            for (const line of lines) options.onLine(line)
+          }
         })
         stream.stderr.resume()
         stream.once('error', fail).once('close', (code: number) => {
           if (settled) return
           if (!Number.isInteger(code)) return fail()
+          if (decoder && options.onLine) {
+            const finalLine = partial + decoder.end()
+            if (finalLine) options.onLine(finalLine)
+          }
           close()
           resolve({ code, output: Buffer.concat(chunks).toString('utf8') })
         })

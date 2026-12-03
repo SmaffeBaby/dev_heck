@@ -75,11 +75,11 @@ def process(trash, trash_fd, root_fd, operation, selected):
     if operation == 'list':
         print(json.dumps(sorted(entries.values(), key=lambda entry: (-entry['archivedAt'], entry['id']))))
         return 0
-    if operation not in {'restore', 'purge', 'empty'}:
+    if operation not in {'restore', 'purge', 'empty', 'check-release'}:
         return 2
     if not selected or len(selected) != len(set(selected)) or not set(selected).issubset(entries):
         return 3
-    if (operation != 'empty' and len(selected) != 1) or (operation == 'empty' and set(selected) != set(entries)):
+    if (operation in {'restore', 'purge'} and len(selected) != 1) or (operation == 'empty' and set(selected) != set(entries)):
         return 3
     if operation == 'restore':
         return restore(root_fd, trash_fd, entries[selected[0]])
@@ -90,6 +90,12 @@ def process(trash, trash_fd, root_fd, operation, selected):
         location = str(trash / entry)
         if any(mount == location or mount.startswith(location + '/') for mount in mounts):
             return 4
+    if operation == 'check-release':
+        names = [entry['name'] for entry in entries.values()]
+        live = set(os.listdir(root_fd))
+        print(json.dumps([entries[entry]['name'] for entry in selected
+                          if names.count(entries[entry]['name']) == 1 and entries[entry]['name'] not in live]))
+        return 0
     for entry in selected:
         shutil.rmtree(entry, dir_fd=trash_fd)
     return 0

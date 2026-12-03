@@ -10,6 +10,8 @@ export const trashMessages = {
   changed: 'Содержимое корзины изменилось. Проверьте обновлённый список и повторите действие.',
   mounted: 'У одного из каталогов есть смонтированный том. Отключите его перед удалением.',
   unavailable: 'Не удалось выполнить операцию. Проверьте доступность Dev-ВМ и список корзины.',
+  portChanged: 'Порт или содержимое корзины изменились. Проверьте проект и повторите действие.',
+  portUnavailable: 'Не удалось подтвердить снятие маршрута в Caddy. Проверьте CRM и повторите действие.',
 } as const
 
 export type TrashResult = keyof typeof trashMessages
@@ -18,6 +20,14 @@ export interface TrashEntry {
   id: string
   name: string
   archivedAt: number
+  publicationPort?: number
+}
+
+export function getWindowsPortRemovalCommands(port: number) {
+  return [
+    `netsh interface portproxy delete v4tov4 listenaddress=192.168.10.250 listenport=${port}`,
+    `Remove-NetFirewallRule -Name 'dev-check-https-${port}'`,
+  ].join('\n')
 }
 
 export function parseTrashResult(search: Record<string, unknown>): { result?: TrashResult } {
