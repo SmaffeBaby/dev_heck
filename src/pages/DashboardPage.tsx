@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { Activity, CircleAlert, Database, Folder, FolderOpen, HardDrive, RefreshCw } from 'lucide-react'
 import { CapacityBar } from '../components/Dashboard/CapacityBar'
 import { ProjectsTable } from '../components/Dashboard/ProjectsTable'
+import { StorageBreakdown } from '../components/Dashboard/StorageBreakdown'
 import { VirtualMachineCard } from '../components/Dashboard/VirtualMachineCard'
 import { DashboardSidebar } from '../components/shared/DashboardSidebar'
 import { useDashboardPage } from '../composables/Dashboard/useDashboardPage'
@@ -83,6 +84,7 @@ export function DashboardPage() {
 
           {removed && <p id="project-removed" className="dash-notice" role="status">Проект <strong>{removed}</strong> перемещён в <Link to="/trash">корзину</Link>.</p>}
           <ProjectsTable groups={groups} certificates={certificates} canCreate={selection !== 'crm'} visibleCount={visibleCount} query={query} onQueryChange={setQuery} sort={sort} onSortChange={setSort} />
+          <StorageBreakdown hosts={active} usedBytes={hasDiskData ? capacity.usedBytes : null} />
         </div>
       </main>
     </div>

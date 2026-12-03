@@ -26,6 +26,7 @@ export async function runRemotePython(
     throw new Error('Missing inventory SSH configuration')
   }
   const files = file === 'dev-trash.py' || file === 'publish-project.py' ? [file] : ['project-containers.py', file]
+  if (file === 'server-inventory.py') files.unshift('storage-inventory.py')
   const sources = await Promise.all(files.map(name => readFile(`scripts/${name}`, 'utf8')))
   const script = sources.join('\n')
   const runner = file === 'publish-project.py' ? 'sudo -S -p \'\' -- python3' : 'python3'

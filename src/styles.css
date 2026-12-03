@@ -361,3 +361,20 @@
   .certificates-section .certificate-toolbar { justify-content: flex-start; }
   .certificate-toolbar .project-dropdown-panel { right: auto; left: 0; }
 }
+
+.storage-toolbar { flex-wrap: wrap; }
+.storage-toolbar h3 { font-weight: 700; }
+.storage-host { padding: 10px 15px; border-top: 1px solid var(--line); }
+.storage-host h4 { padding-bottom: 5px; font-size: 13px; font-weight: 700; }
+.storage-volume + .storage-volume { border-top: 1px solid #ecf0f5; }
+.storage-volume summary { display: flex; align-items: center; gap: 7px; padding: 8px 0; color: #335994; cursor: pointer; font-size: 13px; }
+.storage-volume summary::-webkit-details-marker { display: none; }
+.storage-volume summary strong { margin-inline-start: auto; font-size: 12px; }
+.storage-volume summary svg { transform: rotate(-90deg); }
+.storage-volume[open] summary svg { transform: none; }
+.storage-entries { padding: 0 0 6px 23px; font-size: 13px; }
+.storage-entries > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.storage-entries dt { overflow-wrap: anywhere; }
+.storage-note { padding: 8px 15px 12px; color: var(--muted); font-size: 12px; }
+.storage-backups { margin-top: 14px; }
+.storage-backup-table code { overflow-wrap: anywhere; }

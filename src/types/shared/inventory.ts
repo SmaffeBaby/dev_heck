@@ -7,6 +7,28 @@ export interface Disk {
   freeBytes: number
 }
 
+export type StorageCategory = 'project' | 'backups' | 'trash' | 'logs' | 'users' | 'system' | 'other' | 'swap'
+  | 'dockerImages' | 'dockerVolumes' | 'dockerContainers' | 'dockerCache' | 'dockerOther'
+
+export interface StorageEntry {
+  category: StorageCategory
+  project: string | null
+  bytes: number
+}
+
+export interface BackupEntry {
+  path: string
+  project: string | null
+  bytes: number
+}
+
+export interface DiskStorage {
+  partial: boolean
+  entries: StorageEntry[]
+  backupCount: number
+  backups: BackupEntry[]
+}
+
 export interface Component {
   name: string
   path: string
@@ -43,6 +65,7 @@ export interface Host {
   hostname: string
   available: boolean
   disks: Disk[]
+  storage?: Record<string, DiskStorage | null>
   memory: { totalBytes: number; usedBytes: number } | null
   cpuPercent: number | null
   dockerPortsAvailable: boolean

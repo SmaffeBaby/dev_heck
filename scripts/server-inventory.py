@@ -207,10 +207,12 @@ def collect():
     root = HOME / ('dev-projects' if GROUP == 'dev' else 'magnat')
     paths = sorted(path for path in root.iterdir() if path.is_dir() and not path.is_symlink()
                    and not path.name.startswith('.')) if GROUP == 'dev' else [root]
-    rows, docker_ports_available = runtime()
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+    disks = volumes()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        storage = pool.submit(storage_inventory, disks, paths, root, PASSWORD)
+        rows, docker_ports_available = runtime()
         projects = list(pool.map(lambda path: project(path, rows), paths))
-    return {'hostname': socket.gethostname(), 'available': True, 'disks': volumes(),
+    return {'hostname': socket.gethostname(), 'available': True, 'disks': disks, 'storage': storage.result(),
             'memory': server_memory(), 'cpuPercent': cpu_percent(),
             'dockerPortsAvailable': docker_ports_available, 'projects': projects}
 
