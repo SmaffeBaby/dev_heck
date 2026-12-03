@@ -20,6 +20,7 @@ port = 56324
 [auth]
 site_url = "https://192.168.10.162:3006"
 additional_redirect_urls = ["http://localhost:3000"]
+enable_signup = false
 
 [analytics]
 port = 56327

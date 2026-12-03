@@ -1,5 +1,5 @@
 import { createServerClient } from '@supabase/ssr'
-import { getCookies, setCookie, setResponseHeader } from '@tanstack/react-start/server'
+import { getCookies, getRequestProtocol, setCookie, setResponseHeader } from '@tanstack/react-start/server'
 import { getSupabaseConfig, getSupabaseSessionCookie } from './config'
 
 export function getSupabaseServerConfig() {
@@ -15,7 +15,12 @@ export function createSupabaseServerClient() {
   const { url, publishableKey } = getSupabaseServerConfig()
 
   return createServerClient(url, publishableKey, {
-    cookieOptions: { name: getSupabaseSessionCookie() },
+    cookieOptions: {
+      name: getSupabaseSessionCookie(),
+      httpOnly: true,
+      secure: getRequestProtocol() === 'https',
+      sameSite: 'lax',
+    },
     cookies: {
       getAll: () => Object.entries(getCookies()).map(([name, value]) => ({ name, value })),
       setAll(cookies, headers) {
