@@ -1,0 +1,9 @@
+.git
+.idea
+.env*
+.output
+.nitro
+.tanstack
+dist
+node_modules
+supabase

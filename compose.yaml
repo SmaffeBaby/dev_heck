@@ -1,0 +1,135 @@
+name: dev-check
+
+x-app-build: &app-build
+  context: .
+  args:
+    VITE_SUPABASE_URL: /supabase
+    VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY:?Set VITE_SUPABASE_PUBLISHABLE_KEY in .env.local}
+
+services:
+  frontend:
+    build:
+      <<: *app-build
+      target: frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  https:
+    image: haproxy:3.2-alpine
+    ports:
+      - "192.168.10.162:3006:3006"
+      - "127.0.0.1:3006:3006"
+    volumes:
+      - ./docker/https-entry.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      - tls
+    restart: unless-stopped
+
+  tls:
+    image: caddy:2-alpine
+    volumes:
+      - ./docker/Dev.Caddyfile:/etc/caddy/Caddyfile:ro
+      - dev-tls-data:/data
+    networks:
+      - default
+      - supabase
+    depends_on:
+      - frontend
+    restart: unless-stopped
+
+  backend:
+    build:
+      <<: *app-build
+      target: backend
+    environment:
+      VITE_SUPABASE_URL: /supabase
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY}
+      SUPABASE_INTERNAL_URL: http://api.supabase.internal:8000
+    networks:
+      - default
+      - supabase
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+    restart: unless-stopped
+
+  studio:
+    image: public.ecr.aws/supabase/studio:2026.11.23-sha-4a73166
+    env_file:
+      - path: .env.supabase-studio.local
+        format: raw
+    environment:
+      HOSTNAME: 0.0.0.0
+      SUPABASE_URL: http://api.supabase.internal:8000
+      STUDIO_PG_META_URL: http://studio-meta:8080
+      LOGFLARE_URL: http://analytics:4000
+      NEXT_ANALYTICS_BACKEND_PROVIDER: postgres
+      ENABLED_FEATURES_LOGS_ALL: "true"
+      POSTGRES_USER_READ_WRITE: postgres
+      PGRST_DB_SCHEMAS: public,graphql_public
+      PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
+      PGRST_DB_MAX_ROWS: "1000"
+      SNIPPETS_MANAGEMENT_FOLDER: /app/snippets
+      EDGE_FUNCTIONS_MANAGEMENT_FOLDER: /app/functions
+    volumes:
+      - ./supabase/snippets:/app/snippets
+      - ./supabase/functions:/app/functions
+    networks:
+      - default
+      - supabase
+    depends_on:
+      studio-meta:
+        condition: service_healthy
+    restart: unless-stopped
+
+  studio-meta:
+    image: public.ecr.aws/supabase/postgres-meta:v1.0.0
+    env_file:
+      - path: .env.supabase-meta.local
+        format: raw
+    environment:
+      PG_META_PORT: "8080"
+      PG_META_DB_HOST: db.supabase.internal
+      PG_META_DB_PORT: "5432"
+      PG_META_DB_NAME: postgres
+      PG_META_DB_USER: postgres
+    networks:
+      - default
+      - supabase
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+    restart: unless-stopped
+
+  studio-gateway:
+    image: caddy:2-alpine
+    entrypoint: ["/bin/sh", "/etc/caddy/start-studio.sh"]
+    environment:
+      DASHBOARD_USERNAME: ${DASHBOARD_USERNAME:-}
+      DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:-}
+    ports:
+      - "127.0.0.1:56323:8080"
+    volumes:
+      - ./docker/Studio.Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./docker/studio-gateway.sh:/etc/caddy/start-studio.sh:ro
+    depends_on:
+      - studio
+    restart: unless-stopped
+
+networks:
+  supabase:
+    external: true
+    name: supabase_network_dev-check
+
+volumes:
+  dev-tls-data:
+    external: true
+    name: magnat-password_local-tls-data

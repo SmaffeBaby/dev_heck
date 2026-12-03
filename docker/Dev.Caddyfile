@@ -1,0 +1,28 @@
+{
+	default_sni 192.168.10.162
+	skip_install_trust
+	auto_https disable_redirects
+	pki {
+		ca local {
+			name "Magnat Development CA"
+		}
+	}
+}
+
+https://192.168.10.162:3006 {
+	tls internal
+	encode zstd gzip
+
+	@supabase path_regexp ^/supabase/(auth|rest|realtime|storage|functions|graphql)/v1(/|$)
+	@otherSupabasePaths path /supabase /supabase/*
+	route {
+		handle @supabase {
+			uri strip_prefix /supabase
+			reverse_proxy api.supabase.internal:8000
+		}
+		handle @otherSupabasePaths {
+			respond 404
+		}
+		reverse_proxy frontend:80
+	}
+}

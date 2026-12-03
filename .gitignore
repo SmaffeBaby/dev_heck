@@ -1,0 +1,12 @@
+.idea/
+node_modules/
+dist/
+.output/
+.nitro/
+.tanstack/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+supabase/.branches/
+supabase/.temp/

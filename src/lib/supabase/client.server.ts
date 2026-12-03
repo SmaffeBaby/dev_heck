@@ -1,0 +1,31 @@
+import { createServerClient } from '@supabase/ssr'
+import { getCookies, setCookie, setResponseHeader } from '@tanstack/react-start/server'
+import { getSupabaseConfig, getSupabaseSessionCookie } from './config'
+
+export function getSupabaseServerConfig() {
+  const { url, publishableKey } = getSupabaseConfig(
+    process.env.VITE_SUPABASE_URL ?? import.meta.env.VITE_SUPABASE_URL,
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+  )
+
+  return { url: process.env.SUPABASE_INTERNAL_URL || url, publishableKey }
+}
+
+export function createSupabaseServerClient() {
+  const { url, publishableKey } = getSupabaseServerConfig()
+
+  return createServerClient(url, publishableKey, {
+    cookieOptions: { name: getSupabaseSessionCookie() },
+    cookies: {
+      getAll: () => Object.entries(getCookies()).map(([name, value]) => ({ name, value })),
+      setAll(cookies, headers) {
+        for (const { name, value, options } of cookies) {
+          setCookie(name, value, options)
+        }
+        for (const [name, value] of Object.entries(headers)) {
+          setResponseHeader(name, value)
+        }
+      },
+    },
+  })
+}

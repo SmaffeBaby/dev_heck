@@ -1,0 +1,6 @@
+# Include only TypeScript in GitHub's language statistics.
+* linguist-detectable=false
+*.ts linguist-detectable=true
+*.tsx linguist-detectable=true
+*.mts linguist-detectable=true
+*.cts linguist-detectable=true

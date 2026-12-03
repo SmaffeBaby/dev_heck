@@ -1,0 +1,45 @@
+{
+  "name": "dev-check",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^24.15.0"
+  },
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "start": "node .output/server/index.mjs",
+    "typecheck": "tsc --noEmit",
+    "docker:up": "npm run supabase:start && node scripts/local-env.mjs && docker compose --env-file .env.local up -d --build --wait",
+    "docker:stop": "docker compose --env-file .env.local stop",
+    "docker:logs": "docker compose --env-file .env.local logs -f",
+    "supabase": "supabase",
+    "supabase:start": "npm run supabase -- start",
+    "supabase:studio": "node scripts/local-env.mjs && docker compose --env-file .env.local up -d --wait studio studio-gateway",
+    "supabase:stop": "npm run supabase -- stop",
+    "supabase:status": "npm run supabase -- status"
+  },
+  "dependencies": {
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.117.3",
+    "@tanstack/react-query": "5.108.4",
+    "@tanstack/react-router": "1.170.46",
+    "@tanstack/react-router-ssr-query": "1.167.3",
+    "@tanstack/react-start": "1.169.7",
+    "nitro": "3.0.261103-rc",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.3",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "supabase": "3.4.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "6.0.3",
+    "vite": "8.3.4"
+  }
+}
