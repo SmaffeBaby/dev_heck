@@ -10,8 +10,11 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CertificatesRouteImport } from './routes/certificates'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LogoutRouteImport } from './routes/logout'
+import { Route as PortsRouteImport } from './routes/ports'
+import { Route as TrashRouteImport } from './routes/trash'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ProjectDeleteProjectNameRouteImport } from './routes/project-delete.$projectName'
 import { Route as ProjectPreviewProjectNameRouteImport } from './routes/project-preview.$projectName'
@@ -23,6 +26,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CertificatesRoute = CertificatesRouteImport.update({
+  id: '/certificates',
+  path: '/certificates',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -31,6 +39,16 @@ const LoginRoute = LoginRouteImport.update({
 const LogoutRoute = LogoutRouteImport.update({
   id: '/logout',
   path: '/logout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PortsRoute = PortsRouteImport.update({
+  id: '/ports',
+  path: '/ports',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TrashRoute = TrashRouteImport.update({
+  id: '/trash',
+  path: '/trash',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
@@ -64,8 +82,11 @@ const ProjectsEnvironmentProjectNameRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/certificates': typeof CertificatesRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/ports': typeof PortsRoute
+  '/trash': typeof TrashRoute
   '/api/health': typeof ApiHealthRoute
   '/project-delete/$projectName': typeof ProjectDeleteProjectNameRoute
   '/project-preview/$projectName': typeof ProjectPreviewProjectNameRoute
@@ -74,8 +95,11 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/certificates': typeof CertificatesRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/ports': typeof PortsRoute
+  '/trash': typeof TrashRoute
   '/api/health': typeof ApiHealthRoute
   '/project-delete/$projectName': typeof ProjectDeleteProjectNameRoute
   '/project-preview/$projectName': typeof ProjectPreviewProjectNameRoute
@@ -85,8 +109,11 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/certificates': typeof CertificatesRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/ports': typeof PortsRoute
+  '/trash': typeof TrashRoute
   '/api/health': typeof ApiHealthRoute
   '/project-delete/$projectName': typeof ProjectDeleteProjectNameRoute
   '/project-preview/$projectName': typeof ProjectPreviewProjectNameRoute
@@ -97,8 +124,11 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/certificates'
     | '/login'
     | '/logout'
+    | '/ports'
+    | '/trash'
     | '/api/health'
     | '/project-delete/$projectName'
     | '/project-preview/$projectName'
@@ -107,8 +137,11 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/certificates'
     | '/login'
     | '/logout'
+    | '/ports'
+    | '/trash'
     | '/api/health'
     | '/project-delete/$projectName'
     | '/project-preview/$projectName'
@@ -117,8 +150,11 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/certificates'
     | '/login'
     | '/logout'
+    | '/ports'
+    | '/trash'
     | '/api/health'
     | '/project-delete/$projectName'
     | '/project-preview/$projectName'
@@ -128,8 +164,11 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CertificatesRoute: typeof CertificatesRoute
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
+  PortsRoute: typeof PortsRoute
+  TrashRoute: typeof TrashRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ProjectDeleteProjectNameRoute: typeof ProjectDeleteProjectNameRoute
   ProjectPreviewProjectNameRoute: typeof ProjectPreviewProjectNameRoute
@@ -146,6 +185,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/certificates': {
+      id: '/certificates'
+      path: '/certificates'
+      fullPath: '/certificates'
+      preLoaderRoute: typeof CertificatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -158,6 +204,20 @@ declare module '@tanstack/react-router' {
       path: '/logout'
       fullPath: '/logout'
       preLoaderRoute: typeof LogoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ports': {
+      id: '/ports'
+      path: '/ports'
+      fullPath: '/ports'
+      preLoaderRoute: typeof PortsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/trash': {
+      id: '/trash'
+      path: '/trash'
+      fullPath: '/trash'
+      preLoaderRoute: typeof TrashRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/health': {
@@ -200,8 +260,11 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CertificatesRoute: CertificatesRoute,
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
+  PortsRoute: PortsRoute,
+  TrashRoute: TrashRoute,
   ApiHealthRoute: ApiHealthRoute,
   ProjectDeleteProjectNameRoute: ProjectDeleteProjectNameRoute,
   ProjectPreviewProjectNameRoute: ProjectPreviewProjectNameRoute,

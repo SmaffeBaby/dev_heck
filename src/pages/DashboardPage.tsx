@@ -1,12 +1,12 @@
-import { Activity, CircleAlert, Database, Folder, FolderOpen, HardDrive, LayoutGrid, RefreshCw, ShieldCheck } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { Activity, CircleAlert, Database, Folder, FolderOpen, HardDrive, RefreshCw } from 'lucide-react'
 import { CapacityBar } from '../components/Dashboard/CapacityBar'
-import { CertificatesPanel } from '../components/Dashboard/CertificatesPanel'
-import { ProjectPortsPanel } from '../components/Dashboard/ProjectPortsPanel'
 import { ProjectsTable } from '../components/Dashboard/ProjectsTable'
 import { VirtualMachineCard } from '../components/Dashboard/VirtualMachineCard'
 import { DashboardSidebar } from '../components/shared/DashboardSidebar'
 import { useDashboardPage } from '../composables/Dashboard/useDashboardPage'
 import { bytes } from '../utils/shared/formatBytes'
+import { projectNavigation } from '../utils/shared/projectNavigation'
 
 const time = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
@@ -23,19 +23,12 @@ export function DashboardPage() {
 
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar email={email}>
-        <nav className="dash-nav" aria-label="Виртуальные машины">
-          <h2>Окружения</h2>
-          <button type="button" aria-pressed={selection === 'all'} onClick={() => setSelection('all')}>
-            <LayoutGrid size={18} /><span>Обзор</span>
+      <DashboardSidebar email={email} projects={projectNavigation(inventory.hosts)} overviewActive={selection === 'all'} onOverview={() => setSelection('all')}>
+        {inventory.hosts.map(host => (
+          <button type="button" key={host.id} aria-pressed={selection === host.id} onClick={() => setSelection(host.id)}>
+            <Folder size={18} /><span>{host.label}</span><small>{host.available ? host.projects.length : '—'}</small>
           </button>
-          {inventory.hosts.map(host => (
-            <button type="button" key={host.id} aria-pressed={selection === host.id} onClick={() => setSelection(host.id)}>
-              <Folder size={18} /><span>{host.label}</span><small>{host.available ? host.projects.length : '—'}</small>
-            </button>
-          ))}
-          <a className="cert-nav-link" href="#certificates"><ShieldCheck size={18} /><span>Сертификаты</span></a>
-        </nav>
+        ))}
       </DashboardSidebar>
 
       <main className="dash-main">
@@ -88,10 +81,8 @@ export function DashboardPage() {
             <div className="machine-grid">{active.map(host => <VirtualMachineCard key={host.id} host={host} />)}</div>
           </section>
 
-          {removed && <p id="project-removed" className="dash-notice" role="status">Проект <strong>{removed}</strong> перемещён в <code>~/dev-projects/.trash</code>.</p>}
+          {removed && <p id="project-removed" className="dash-notice" role="status">Проект <strong>{removed}</strong> перемещён в <Link to="/trash">корзину</Link>.</p>}
           <ProjectsTable groups={groups} certificates={certificates} canCreate={selection !== 'crm'} visibleCount={visibleCount} query={query} onQueryChange={setQuery} sort={sort} onSortChange={setSort} />
-          <ProjectPortsPanel hosts={active} certificates={certificates} />
-          <CertificatesPanel endpoints={certificates} checkedAt={inventory.updatedAt} />
         </div>
       </main>
     </div>

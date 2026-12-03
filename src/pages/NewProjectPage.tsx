@@ -1,20 +1,16 @@
 import { getRouteApi, Link } from '@tanstack/react-router'
-import { ArrowLeft, LayoutGrid } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { CreateProjectForm } from '../components/NewProject/CreateProjectForm'
 import { DashboardSidebar } from '../components/shared/DashboardSidebar'
 
 const route = getRouteApi('/projects/new')
 
 export function NewProjectPage() {
-  const { email } = route.useLoaderData()
+  const { email, projects } = route.useLoaderData()
   const { error, name } = route.useSearch()
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar email={email}>
-        <nav className="dash-nav" aria-label="Навигация по панели">
-          <Link className="cert-nav-link" to="/"><LayoutGrid size={18} /> Обзор сервера</Link>
-        </nav>
-      </DashboardSidebar>
+      <DashboardSidebar email={email} projects={projects} />
       <main className="dash-main">
         <div className="dash-content">
           <Link to="/" className="project-back"><ArrowLeft size={16} /> Все проекты</Link>

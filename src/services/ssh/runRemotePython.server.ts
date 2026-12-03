@@ -11,7 +11,7 @@ function shellQuote(value: string) {
 
 export async function runRemotePython(
   id: Environment,
-  file: 'server-inventory.py' | 'dev-projects.py',
+  file: 'server-inventory.py' | 'dev-projects.py' | 'dev-trash.py',
   args: string[],
   options: { timeout: number; passSudoPassword?: boolean },
 ): Promise<{ code: number; output: string }> {
@@ -24,7 +24,8 @@ export async function runRemotePython(
   if (!host || !Number.isInteger(port) || port < 1 || port > 65_535 || !username || !password || !key.length) {
     throw new Error('Missing inventory SSH configuration')
   }
-  const sources = await Promise.all(['project-containers.py', file].map(name => readFile(`scripts/${name}`, 'utf8')))
+  const files = file === 'dev-trash.py' ? [file] : ['project-containers.py', file]
+  const sources = await Promise.all(files.map(name => readFile(`scripts/${name}`, 'utf8')))
   const script = sources.join('\n')
   const command = `timeout ${options.timeout}s python3 -c ${shellQuote(script)} ${args.map(shellQuote).join(' ')}`
 

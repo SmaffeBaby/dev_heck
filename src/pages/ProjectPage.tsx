@@ -11,19 +11,13 @@ import { deleteProjectErrors } from '../utils/Project/deleteProject'
 import { isProjectName } from '../utils/shared/projectName'
 
 export function ProjectPage() {
-  const { email, host, project, projectName, tab, section, deleteError } = useProjectPage()
+  const { email, host, project, projects, projectName, tab, section, deleteError } = useProjectPage()
 
   const hasPreview = project?.hasPreview && isProjectName(projectName)
 
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar email={email}>
-        <nav className="dash-nav" aria-label="Навигация по панели">
-          <h2>Панель</h2>
-          <Link className="cert-nav-link" to="/"><LayoutGrid size={18} /> Обзор сервера</Link>
-          <Link className="cert-nav-link" to="/" hash="certificates"><ShieldCheck size={18} /> Сертификаты</Link>
-        </nav>
-      </DashboardSidebar>
+      <DashboardSidebar email={email} projects={projects} />
       <main className="dash-main">
         <div className="dash-content">
           <Link to="/" className="project-back"><ArrowLeft size={16} /> Все проекты</Link>

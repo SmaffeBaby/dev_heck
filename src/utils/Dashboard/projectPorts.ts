@@ -4,6 +4,7 @@ export type PortView = 'published' | 'internal'
 
 interface ProjectPort {
   project: string
+  projectKey: string
   location: string
   service: string
   protocol: string
@@ -14,13 +15,15 @@ interface ProjectPort {
 
 export function projectPorts(hosts: Host[], certificates: CertificateCheck[], view: PortView) {
   const rows: ProjectPort[] = []
+  const labels = new Map(certificates.map(endpoint => [`${endpoint.environment}:${endpoint.projectName}`, endpoint.project]))
 
   for (const host of hosts) {
     for (const project of host.projects) {
       for (const service of project.services) {
         for (const [socket, bindings] of Object.entries(service.ports)) {
           const [target, protocol] = socket.split('/')
-          const common = { project: project.name, location: host.label, service: service.name, protocol }
+          const projectKey = `${host.id}:${project.name}`
+          const common = { projectKey, project: labels.get(projectKey) ?? project.name, location: host.label, service: service.name, protocol }
           if (view === 'internal') {
             rows.push({ ...common, port: Number(target), addresses: [] })
             continue
@@ -44,6 +47,7 @@ export function projectPorts(hosts: Host[], certificates: CertificateCheck[], vi
       if (!endpoint.certificate) continue
       const { hostname, port } = new URL(endpoint.url)
       rows.push({
+        projectKey: `${endpoint.environment}:${endpoint.projectName}`,
         project: endpoint.project,
         location: endpoint.scope,
         service: 'HTTPS-прокси',
