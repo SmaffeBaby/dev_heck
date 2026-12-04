@@ -6,6 +6,12 @@ import socket
 import subprocess
 import sys
 from pathlib import Path
+from xml.etree import ElementTree
+
+try:
+    import tomllib
+except ImportError:
+    tomllib = None
 
 
 GROUP = sys.argv[1]
@@ -13,15 +19,28 @@ PASSWORD = sys.stdin.readline()
 HOME = Path.home()
 MANIFESTS = {'package.json', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'go.mod', 'composer.json',
              'requirements.txt', 'pyproject.toml', 'Cargo.toml', 'tauri.conf.json', 'Dockerfile',
-             'compose.yaml', 'docker-compose.yml'}
-EXCLUDED = {'.git', 'node_modules', '.output', 'vendor', 'dist', 'build', 'volumes', 'data', 'target', 'supabase'}
+             'compose.yaml', 'compose.yml', 'docker-compose.yml', 'docker-compose.yaml'}
+EXCLUDED = {'.git', 'node_modules', '.output', 'vendor', 'dist', 'build', 'volumes', 'data', 'target',
+            'supabase', '.nuxt', '.next', '.venv', 'venv', '.gradle', '.cache', '.turbo',
+            '.deploy-backup', 'backups', '__pycache__'}
 JS_STACK = {'@tanstack/react-start': 'TanStack Start', '@tanstack/react-router': 'TanStack Router',
             '@tanstack/react-query': 'TanStack Query', '@tanstack/vue-query': 'TanStack Query',
             'next': 'Next.js', 'nuxt': 'Nuxt', 'nitro': 'Nitro', 'nitropack': 'Nitro', 'react': 'React',
             'vue': 'Vue', 'typescript': 'TypeScript', 'vite': 'Vite', 'tailwindcss': 'Tailwind CSS',
-            '@supabase/supabase-js': 'Supabase', 'express': 'Express', '@nestjs/core': 'NestJS'}
+            '@supabase/supabase-js': 'Supabase', 'express': 'Express', '@nestjs/core': 'NestJS',
+            '@nuxtjs/i18n': 'Nuxt I18n', '@nuxtjs/i18n-edge': 'Nuxt I18n', 'vue-i18n': 'Vue I18n',
+            'i18next': 'i18next', 'react-i18next': 'react-i18next', 'pinia': 'Pinia',
+            'vue-router': 'Vue Router', 'lucide-react': 'Lucide React', 'lucide-vue-next': 'Lucide Vue',
+            'monaco-editor': 'Monaco Editor', '@tanstack/charts': 'TanStack Charts', 'flowbite': 'Flowbite',
+            '@number-flow/vue': 'Number Flow (Vue)', 'autoprefixer': 'Autoprefixer', 'postcss': 'PostCSS'}
+
+JS_FRONTEND = {'react', 'react-dom', 'vue', 'svelte', 'nuxt', 'next', '@angular/core', '@tanstack/react-start'}
+JS_BACKEND = {'express', '@nestjs/core', 'fastify', 'koa', 'nitro', 'nitropack'}
+JS_SECTIONS = ('dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies')
+COMPOSE_FILES = {'compose.yaml', 'compose.yml', 'docker-compose.yml', 'docker-compose.yaml'}
 IMAGE_STACK = {'postgres': 'PostgreSQL', 'supabase': 'Supabase', 'nginx': 'Nginx', 'rabbitmq': 'RabbitMQ',
-               'caddy': 'Caddy', 'ollama': 'Ollama', 'redis': 'Redis', 'minio': 'MinIO', 'rustfs': 'RustFS'}
+               'caddy': 'Caddy', 'ollama': 'Ollama', 'redis': 'Redis', 'minio': 'MinIO', 'rustfs': 'RustFS',
+               'haproxy': 'HAProxy'}
 
 
 def run(args, elevated=False, timeout=7):
@@ -68,12 +87,13 @@ def manifests(path, elevated):
         if match_names:
             match_names.append('-o')
         match_names.extend(['-name', name])
+    match_names.extend(['-o', '-name', 'requirements*.txt'])
     skip_dirs = []
     for name in sorted(EXCLUDED):
         if skip_dirs:
             skip_dirs.append('-o')
         skip_dirs.extend(['-name', name])
-    result = run(['find', str(path), '-maxdepth', '2', '(', *skip_dirs, ')', '-prune', '-o',
+    result = run(['find', str(path), '(', *skip_dirs, ')', '-prune', '-o',
                   '-type', 'f', '(', *match_names, ')', '-print0'], elevated)
     return [Path(name) for name in result.stdout.split('\0') if name]
 
@@ -82,30 +102,140 @@ MANIFEST_STACK = {'pom.xml': ('Maven',), 'build.gradle': ('JVM', 'Gradle'),
                   'build.gradle.kts': ('JVM', 'Gradle'), 'go.mod': ('Go',), 'Cargo.toml': ('Rust',),
                   'composer.json': ('PHP', 'Composer'), 'requirements.txt': ('Python',),
                   'pyproject.toml': ('Python',), 'tauri.conf.json': ('Tauri',), 'Dockerfile': ('Docker',),
-                  'compose.yaml': ('Docker',), 'docker-compose.yml': ('Docker',)}
+                  **dict.fromkeys(COMPOSE_FILES, ('Docker',))}
+
+
+def js_dependencies(package, directory):
+    dependencies = {section: package[section] for section in JS_SECTIONS
+                    if isinstance(package.get(section), dict)}
+    runtime_names = set().union(*(group.keys() for section, group in dependencies.items()
+                                  if section != 'devDependencies'))
+    declared_names = runtime_names | dependencies.get('devDependencies', {}).keys()
+    if directory.lower() in {'api', 'backend', 'server'} or (declared_names & JS_BACKEND and not declared_names & JS_FRONTEND):
+        runtime = 'backend'
+    else:
+        runtime = 'frontend'
+    for section, group in dependencies.items():
+        for name, spec in group.items():
+            alias = re.match(r'^npm:((?:@[^/@]+/)?[^/@]+)(?:@|$)', spec) if isinstance(spec, str) else None
+            package_name = alias[1] if alias else name
+            category = 'tooling' if section == 'devDependencies' and name not in runtime_names else runtime
+            yield JS_STACK.get(package_name, package_name), category, name
+
+
+def python_names(requirements):
+    for requirement in requirements:
+        match = re.match(r'^\s*([a-zA-Z0-9][a-zA-Z0-9._-]*)(?=\s*(?:$|[#\[<>=!~;@]))', requirement)
+        if match:
+            yield re.sub(r'[-_.]+', '-', match[1]).lower()
+
+
+def declared_dependencies(file, content):
+    name = file.name
+    if name == 'package.json':
+        package = json.loads(content)
+        if isinstance(package, dict):
+            yield from js_dependencies(package, file.parent.name)
+    elif name == 'composer.json':
+        package = json.loads(content)
+        if isinstance(package, dict):
+            for section, category in [('require', 'backend'), ('require-dev', 'tooling')]:
+                group = package.get(section)
+                if isinstance(group, dict):
+                    for dependency in group:
+                        if '/' in dependency:
+                            yield dependency, category, dependency
+    elif name == 'pom.xml':
+        root = ElementTree.fromstring(content)
+        for parent in [root, *root.findall('./{*}profiles/{*}profile')]:
+            for dependency in parent.findall('./{*}dependencies/{*}dependency'):
+                group = dependency.findtext('{*}groupId')
+                artifact = dependency.findtext('{*}artifactId')
+                if group and artifact:
+                    coordinate = f'{group.strip()}:{artifact.strip()}'
+                    category = 'tooling' if dependency.findtext('{*}scope', '').strip() == 'test' else 'backend'
+                    yield coordinate, category, coordinate
+    elif name in {'build.gradle', 'build.gradle.kts'}:
+        for scope, coordinate in re.findall(
+            r'''(?m)^\s*(\w+)\s*\(?\s*["']([\w.\-]+:[\w.\-]+)(?=[:"'])''', content,
+        ):
+            if scope == 'classpath' or 'test' in scope.lower():
+                category = 'tooling'
+            elif coordinate.startswith(('androidx.', 'com.android.', 'com.google.android.')):
+                category = 'native'
+            else:
+                category = 'backend'
+            yield coordinate, category, coordinate
+    elif name == 'go.mod':
+        in_require = False
+        for line in content.splitlines():
+            spec, _, comment = line.partition('//')
+            spec = spec.strip()
+            if re.fullmatch(r'require\s*\(', spec):
+                in_require = True
+            elif spec == ')':
+                in_require = False
+            elif not comment.strip().startswith('indirect'):
+                match = re.fullmatch(r'(?:require\s+)?(\S+)\s+v\d\S*', spec)
+                if match and (in_require or spec.startswith('require ')):
+                    yield match[1], 'backend', match[1]
+    elif name.startswith('requirements') and name.endswith('.txt'):
+        for dependency in python_names(content.splitlines()):
+            yield dependency, 'backend' if name == 'requirements.txt' else 'tooling', dependency
+    elif name in {'pyproject.toml', 'Cargo.toml'} and tomllib:
+        config = tomllib.loads(content)
+        if name == 'pyproject.toml':
+            project = config.get('project', {})
+            poetry = config.get('tool', {}).get('poetry', {})
+            requirements = [*project.get('dependencies', []), *poetry.get('dependencies', {})]
+            for optional in project.get('optional-dependencies', {}).values():
+                requirements.extend(optional)
+            for dependency in python_names(requirements):
+                if dependency != 'python':
+                    yield dependency, 'backend', dependency
+            for dependency in python_names(config.get('build-system', {}).get('requires', [])):
+                yield dependency, 'tooling', dependency
+            for group in config.get('dependency-groups', {}).values():
+                for dependency in python_names(item for item in group if isinstance(item, str)):
+                    yield dependency, 'tooling', dependency
+            for group in poetry.get('group', {}).values():
+                for dependency in python_names(group.get('dependencies', {})):
+                    yield dependency, 'tooling', dependency
+            for dependency in python_names(poetry.get('dev-dependencies', {})):
+                yield dependency, 'tooling', dependency
+        else:
+            tables = [config, config.get('workspace', {}), *config.get('target', {}).values()]
+            for table in tables:
+                for section in ('dependencies', 'dev-dependencies', 'build-dependencies'):
+                    for alias, spec in table.get(section, {}).items():
+                        dependency = spec.get('package', alias) if isinstance(spec, dict) else alias
+                        yield dependency, 'native' if section == 'dependencies' else 'tooling', dependency
 
 
 def manifest_stack(file, elevated):
-    result = set(MANIFEST_STACK.get(file.name, ()))
-    if file.name not in {'package.json', 'pom.xml'}:
+    result = {tag: set() for tag in MANIFEST_STACK.get(file.name, ())}
+    if file.name in COMPOSE_FILES | {'Dockerfile', 'tauri.conf.json'}:
         return result
     content = run(['head', '-c', '262144', '--', str(file)], elevated).stdout
+    if file.name == 'package.json':
+        result['Node.js'] = set()
+    if file.name.startswith('requirements'):
+        result['Python'] = set()
     if file.name == 'pom.xml':
         if 'spring-boot' in content:
-            result.update(('Java', 'Spring Boot'))
+            result.update({'Java': set(), 'Spring Boot': set()})
         elif file.parent.joinpath('src/main/java').is_dir() or '<maven.compiler.' in content:
-            result.add('Java')
-        return result
-
-    result.add('Node.js')
+            result['Java'] = set()
     try:
-        package = json.loads(content)
-        if isinstance(package, dict):
-            deps = set(package.get('dependencies') or {}) | set(package.get('devDependencies') or {})
-            result.update(tag for name, tag in JS_STACK.items() if name in deps)
-    except (TypeError, ValueError):
+        for tag, section, dependency in declared_dependencies(file, content):
+            result.setdefault(tag, set()).add((section, dependency))
+    except (ValueError, ElementTree.ParseError, AttributeError, TypeError):
         pass
     return result
+
+
+def technology_evidence():
+    return {'manifests': [], 'containers': [], 'packages': set(), 'sections': set()}
 
 
 def project(path, container_rows):
@@ -113,8 +243,12 @@ def project(path, container_rows):
     files = {file: manifest_stack(file, elevated) for file in manifests(path, elevated)}
     evidence = {}
     for file, tags in files.items():
-        for tag in tags:
-            evidence.setdefault(tag, {'manifests': [], 'containers': []})['manifests'].append(str(file.relative_to(path)))
+        for tag, dependencies in tags.items():
+            source = evidence.setdefault(tag, technology_evidence())
+            source['manifests'].append(str(file.relative_to(path)))
+            for section, dependency in dependencies:
+                source['sections'].add(section)
+                source['packages'].add(dependency)
     sizes = run(['nice', '-n', '15', 'du', '-x', '-B1', '--max-depth=1', '-0', '--', str(path)], elevated, 18)
     disk = {}
     for line in sizes.stdout.split('\0'):
@@ -124,7 +258,7 @@ def project(path, container_rows):
     components = []
     for child in sorted({file.parent for file in files if file.parent.parent == path}):
         child_files = [file for file in files if file.parent == child]
-        if {file.name for file in child_files} <= {'Dockerfile', 'compose.yaml', 'docker-compose.yml'}:
+        if {file.name for file in child_files} <= COMPOSE_FILES | {'Dockerfile'}:
             continue
         components.append({'name': child.name, 'path': str(child), 'diskBytes': disk.get(str(child)),
                            'stack': sorted({tag for file in child_files for tag in files[file]})})
@@ -145,10 +279,10 @@ def project(path, container_rows):
         parts = re.split(r'[/:-]', image.lower())
         tags = {tag for token, tag in IMAGE_STACK.items() if token in parts}
         for tag in tags:
-            evidence.setdefault(tag, {'manifests': [], 'containers': []})['containers'].append(name)
+            evidence.setdefault(tag, technology_evidence())['containers'].append(name)
 
     if services and 'Docker' not in evidence:
-        evidence['Docker'] = {'manifests': [], 'containers': sorted(service['name'] for service in services)}
+        evidence['Docker'] = {**technology_evidence(), 'containers': [service['name'] for service in services]}
 
     available = [service['memoryBytes'] for service in services if service['memoryBytes'] is not None]
     memory = None if container_rows is None or (services and not available) else sum(available)
@@ -158,7 +292,7 @@ def project(path, container_rows):
             'diskPartial': sizes.returncode != 0 and str(path) in disk,
             'memoryBytes': memory, 'memoryPartial': memory is not None and len(available) != len(services),
             'stack': sorted(evidence),
-            'technologySources': {tag: {'manifests': sorted(sources['manifests']), 'containers': sorted(sources['containers'])}
+            'technologySources': {tag: {kind: sorted(values) for kind, values in sources.items() if values or kind in {'manifests', 'containers'}}
                                   for tag, sources in evidence.items()},
             'components': components, 'services': sorted(services, key=lambda row: row['name'])}
 

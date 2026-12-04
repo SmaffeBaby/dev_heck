@@ -46,6 +46,8 @@ export interface Service {
 export interface TechnologySources {
   manifests: string[]
   containers: string[]
+  packages?: string[]
+  sections?: string[]
 }
 
 export interface Project extends Component {

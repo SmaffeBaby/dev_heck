@@ -1,20 +1,47 @@
-import { Code2, Flame } from 'lucide-react'
+import { Code2 } from 'lucide-react'
+import { useState } from 'react'
 import type { TechnologySources } from '../../types/shared/inventory'
 import type { Technology } from '../../utils/Project/projectStack'
 
-export function TechnologyCard({ name, tech, usage, sources }: { name: string; tech: Technology; usage: string; sources?: TechnologySources }) {
-  const logo = tech.logo
-  const Fallback = name === 'Nitro' ? Flame : Code2
-  const color = logo ? Number.parseInt(logo.hex, 16) : 0
+function TechnologyLogo({ logo }: { logo?: Technology['logo'] }) {
+  const image = typeof logo === 'string' ? logo : logo && `https://cdn.simpleicons.org/${logo.slug}`
+  const [unavailable, setUnavailable] = useState<string>()
+  const available = !!image && unavailable !== image
+  const color = available && typeof logo === 'object' ? Number.parseInt(logo.hex, 16) : 0
   const lightLogo = 0.213 * (color >> 16) + 0.715 * ((color >> 8) & 255) + 0.072 * (color & 255) > 155
+
+  return (
+    <span className={`technology-logo${lightLogo ? ' on-dark' : ''}`} aria-hidden="true">
+      {available ? (
+        <img
+          src={image}
+          alt=""
+          width="26"
+          height="26"
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setUnavailable(image)}
+          ref={node => {
+            if (node?.complete && !node.naturalWidth) setUnavailable(image)
+          }}
+        />
+      ) : <Code2 size={23} />}
+    </span>
+  )
+}
+
+export function TechnologyCard({ name, tech, usage, sources }: { name: string; tech: Technology; usage: string; sources?: TechnologySources }) {
+  const packages = sources?.packages?.filter(dependency => dependency !== name).join(', ')
 
   return (
     <article className="technology-card">
       <div className="technology-title">
-        <span className={`technology-logo${lightLogo ? ' on-dark' : ''}`} aria-hidden="true" style={logo ? { color: `#${logo.hex}` } : undefined}>
-          {logo ? <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor"><path d={logo.path} /></svg> : <Fallback size={23} />}
-        </span>
-        <div><h3>{name}</h3><p>{usage}</p></div>
+        <TechnologyLogo logo={tech.logo} />
+        <div>
+          <h3>{name}</h3>
+          {packages && <code>{packages}</code>}
+          <p>{usage}</p>
+        </div>
       </div>
       {!!sources?.manifests.length && (
         <div className="technology-sources">

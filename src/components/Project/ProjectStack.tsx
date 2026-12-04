@@ -15,7 +15,10 @@ const sectionIcons = {
 }
 
 export function ProjectStack({ project, section }: { project: Project; section?: StackSection }) {
-  const items = project.stack.map(name => ({ name, tech: technology(name, project.stack) }))
+  const items = project.stack.map(name => {
+    const sources = Object.hasOwn(project.technologySources, name) ? project.technologySources[name] : undefined
+    return { name, sources, tech: technology(name, project.stack, sources) }
+  })
   const available = (Object.keys(stackSections) as StackSection[]).filter(key => items.some(item => item.tech.usage[key]))
   const active = section && available.includes(section) ? section : available[0]
 
@@ -35,9 +38,9 @@ export function ProjectStack({ project, section }: { project: Project; section?:
       </nav>
       <div className="technologies-heading"><Braces size={18} /><h2>{stackSections[active]}</h2></div>
       <div className="technology-grid">
-        {items.map(({ name, tech }) => {
+        {items.map(({ name, tech, sources }) => {
           const usage = tech.usage[active]
-          return usage && <TechnologyCard key={name} name={name} tech={tech} usage={usage} sources={project.technologySources[name]} />
+          return usage && <TechnologyCard key={name} name={name} tech={tech} usage={usage} sources={sources} />
         })}
       </div>
     </div>

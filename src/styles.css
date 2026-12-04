@@ -297,7 +297,10 @@
 .technology-title { display: flex; align-items: flex-start; gap: 11px; }
 .technology-logo { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 auto; border-radius: 8px; background: #edf2fb; color: #3d6399; }
 .technology-logo.on-dark { background: #203555; }
+.technology-logo img { object-fit: contain; }
+.technology-title > div { min-width: 0; overflow-wrap: anywhere; }
 .technology-title h3 { font-weight: 720; font-size: 16px; }
+.technology-title code { color: #3f5676; font-size: 12px; }
 .technology-title p { margin-top: 2px; color: var(--muted); font-size: 13px; }
 .technology-sources, .technology-containers { margin-top: 11px; padding-top: 8px; border-top: 1px solid #e9edf4; color: #3f5676; font-size: 12px; }
 .technology-sources > span, .technology-containers summary { font-weight: 650; }
