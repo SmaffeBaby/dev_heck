@@ -22,8 +22,10 @@ class FileError(Exception):
     pass
 
 
-def segment(name):
+def segment(name, environment):
     if (not name or name in {'.', '..', *HIDDEN_NAMES} or name.startswith(TEMP_PREFIX)
+            or (environment == 'crm' and (name == '.env' or name.startswith('.env.'))
+                and name not in {'.env.example', '.env.sample', '.env.template'})
             or any(ord(char) < 32 or ord(char) == 127 for char in name)
             or '\\' in name or len(name.encode('utf-8')) > 255):
         raise FileError(4)
@@ -58,22 +60,26 @@ def child_directory(stack, parent, name, project_mount):
     return child
 
 
-def list_directory(directory):
+def list_directory(directory, environment):
     entries = []
     with os.scandir(directory) as children:
         for entry in children:
             if entry.name.startswith('._'):  # AppleDouble metadata from macOS archives.
                 continue
             try:
-                name = segment(entry.name)
+                name = segment(entry.name, environment)
                 details = entry.stat(follow_symlinks=False)
             except (FileError, UnicodeError, FileNotFoundError):
                 continue
             if stat.S_ISDIR(details.st_mode):
                 kind = 'directory'
+                access = os.R_OK | os.X_OK
             elif stat.S_ISREG(details.st_mode) and details.st_nlink == 1:
                 kind = 'file'
+                access = os.R_OK
             else:
+                continue
+            if not os.access(name, access, dir_fd=directory, effective_ids=True):
                 continue
             entries.append({'name': name, 'kind': kind})
             if len(entries) > MAX_ENTRIES:
@@ -99,6 +105,12 @@ def read_text(directory, name, project_mount):
         raise FileError(7) from None
 
 
+def can_save(directory, original):
+    return (original.st_uid == os.geteuid() and bool(original.st_mode & stat.S_IWUSR)
+            and not original.st_mode & 0o7000
+            and os.access('.', os.W_OK | os.X_OK, dir_fd=directory, effective_ids=True))
+
+
 def save_text(directory, name, project_mount):
     raw = sys.stdin.buffer.read(MAX_FILE * 6 + 512)
     try:
@@ -114,7 +126,7 @@ def save_text(directory, name, project_mount):
     _, current_revision, original = read_text(directory, name, project_mount)
     if current_revision != revision:
         raise FileError(6)
-    if original.st_uid != os.geteuid() or not original.st_mode & stat.S_IWUSR or original.st_mode & 0o7000:
+    if not can_save(directory, original):
         raise FileError(5)
     temp_name = TEMP_PREFIX + secrets.token_hex(12)
     fd = os.open(temp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=directory)
@@ -142,7 +154,7 @@ def save_text(directory, name, project_mount):
 
 def main():
     environment, name, action, path = sys.argv[1:]
-    parts = [segment(part) for part in path.split('/')] if path else []
+    parts = [segment(part, environment) for part in path.split('/')] if path else []
     if action not in {'list', 'read', 'save'} or (action != 'list' and not parts):
         raise FileError(4)
     with ExitStack() as stack:
@@ -151,10 +163,10 @@ def main():
         for part in parts if action == 'list' else parts[:-1]:
             directory = child_directory(stack, directory, part, project_mount)
         if action == 'list':
-            result = list_directory(directory)
+            result = list_directory(directory, environment)
         elif action == 'read':
-            content, revision, _ = read_text(directory, parts[-1], project_mount)
-            result = {'content': content, 'revision': revision}
+            content, revision, original = read_text(directory, parts[-1], project_mount)
+            result = {'content': content, 'revision': revision, 'writable': can_save(directory, original)}
         else:
             result = save_text(directory, parts[-1], project_mount)
         print(json.dumps(result, ensure_ascii=False))

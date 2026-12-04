@@ -14,6 +14,7 @@ interface OpenFile {
   path: string
   content: string
   revision: string
+  writable: boolean
 }
 
 function fileUrl(endpoint: string, action: 'list' | 'read', path: string) {
@@ -129,7 +130,7 @@ export function ProjectFiles({ environment, name }: { environment: Environment; 
   }
 
   async function save() {
-    if (!file || !dirty || pending.current) return
+    if (!file?.writable || !dirty || pending.current) return
     pending.current = true
     setSaving(true)
     setError('')
@@ -164,7 +165,9 @@ export function ProjectFiles({ environment, name }: { environment: Environment; 
           {file && <div className="file-browser-actions">
             <label><input type="checkbox" checked={showWhitespace} onChange={event => setShowWhitespace(event.target.checked)} /> Пробелы и переносы</label>
             <button type="button" className="refresh-button" title="Загрузить файл с сервера заново" aria-label="Перечитать файл" disabled={saving || opening} onClick={() => void open(file.path, true)}><RefreshCw size={15} /></button>
-            <button type="button" className="project-primary" disabled={!dirty || saving || opening} onClick={() => void save()}><Save size={16} /> {saving ? 'Сохраняем…' : 'Сохранить'}</button>
+            {file.writable
+              ? <button type="button" className="project-primary" disabled={!dirty || saving || opening} onClick={() => void save()}><Save size={16} /> {saving ? 'Сохраняем…' : 'Сохранить'}</button>
+              : <span className="dash-muted">Только чтение</span>}
           </div>}
         </div>
         {opening && <p className="file-browser-message" role="status">Открываем файл…</p>}
@@ -173,7 +176,7 @@ export function ProjectFiles({ environment, name }: { environment: Environment; 
         {file ? (
           <div className="file-browser-editor">
             <Suspense fallback={<p className="file-browser-message" role="status">Загружаем редактор…</p>}>
-              <ProjectFileEditor key={editorVersion} path={file.path} content={file.content} saving={opening || saving}
+              <ProjectFileEditor key={editorVersion} path={file.path} content={file.content} readOnly={!file.writable || opening || saving}
                 showWhitespace={showWhitespace} onChange={content => { setDraft(content); setNotice('') }} onSave={() => void save()} />
             </Suspense>
           </div>

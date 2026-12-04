@@ -1,4 +1,4 @@
-import { Box, Play, RotateCw, Square } from 'lucide-react'
+import { Box, Play, RotateCw, Square, Wrench } from 'lucide-react'
 import { canChangeContainer, useContainerActions } from '../../composables/Project/useContainerActions'
 import type { Environment, Project } from '../../types/shared/inventory'
 import { bytes } from '../../utils/shared/formatBytes'
@@ -13,17 +13,24 @@ const stateLabels: Record<string, string> = {
   dead: 'Завершён с ошибкой',
 }
 
+const actionLabels = {
+  start: { title: 'Запуск контейнеров', working: 'Запускается', done: 'Запущен' },
+  stop: { title: 'Остановка контейнеров', working: 'Останавливается', done: 'Остановлен' },
+  rebuild: { title: 'Пересборка контейнеров', working: 'Пересобирается', done: 'Пересоздан' },
+}
+
 export function ProjectContainers({ environment, project }: { environment: Environment; project: Project }) {
   const { containers, listError, busy, selected, batch, toggle, toggleAll, execute, refresh } = useContainerActions(environment, project.name)
-  const startable = containers?.filter(item => canChangeContainer('start', item.state)) ?? []
-  const stoppable = containers?.filter(item => canChangeContainer('stop', item.state)) ?? []
+  const startable = containers?.filter(item => canChangeContainer('start', item)) ?? []
+  const stoppable = containers?.filter(item => canChangeContainer('stop', item)) ?? []
+  const rebuildable = containers?.some(item => selected.has(item.id) && canChangeContainer('rebuild', item))
   const finishedRows = batch?.rows.filter(row => row.stage === 'done' || row.stage === 'skipped' || row.stage === 'failed').length ?? 0
   const memory = new Map(project.services.map(service => [service.name, service.memoryBytes]))
   const progressLabels = {
     queued: 'В очереди',
-    working: batch?.action === 'start' ? 'Запускается' : 'Останавливается',
+    working: batch && actionLabels[batch.action].working,
     verifying: 'Проверяем состояние',
-    done: batch?.action === 'start' ? 'Запущен' : 'Остановлен',
+    done: batch && actionLabels[batch.action].done,
     skipped: 'Пропущен',
     failed: 'Ошибка',
   }
@@ -46,6 +53,9 @@ export function ProjectContainers({ environment, project }: { environment: Envir
             <div className="container-action-group">
               <button type="button" className="refresh-button" disabled={busy || !startable.some(item => selected.has(item.id))} onClick={() => void execute('start', 'selected')}><Play size={14} /> Запустить выбранные</button>
               <button type="button" className="refresh-button" disabled={busy || !stoppable.some(item => selected.has(item.id))} onClick={() => void execute('stop', 'selected')}><Square size={14} /> Остановить выбранные</button>
+              <button type="button" className="refresh-button" disabled={busy || !rebuildable}
+                title="Пересобрать образы Compose и пересоздать выбранные сервисы. Для готовых образов пересоздаётся контейнер."
+                onClick={() => void execute('rebuild', 'selected')}><Wrench size={14} /> Пересобрать выбранные</button>
             </div>
             <div className="container-action-group">
               <button type="button" className="refresh-button" disabled={busy || !startable.length} onClick={() => void execute('start', 'all')}><Play size={14} /> Запустить все</button>
@@ -67,7 +77,7 @@ export function ProjectContainers({ environment, project }: { environment: Envir
       )}
       {batch && (
         <section className="container-progress" aria-label="Прогресс операции">
-          <h3>{batch.action === 'start' ? 'Запуск контейнеров' : 'Остановка контейнеров'}</h3>
+          <h3>{actionLabels[batch.action].title}</h3>
           <div role="status">
             {batch.phase === 'connecting' && <p>Подключаемся к серверу…</p>}
             {batch.phase === 'discovering' && <p>Проверяем контейнеры проекта…</p>}

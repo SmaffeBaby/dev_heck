@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { ContainerAction, ContainerProgressEvent, ContainerScope, ContainerTarget, ProjectContainer } from '../../types/shared/containerActions'
 import type { Environment } from '../../types/shared/inventory'
 
-export function canChangeContainer(action: ContainerAction, state: string) {
+export function canChangeContainer(action: ContainerAction, { state, rebuildable }: ProjectContainer) {
+  if (action === 'rebuild') return rebuildable && ['created', 'exited', 'running'].includes(state)
   return action === 'start'
     ? state === 'created' || state === 'exited'
     : state === 'running' || state === 'restarting' || state === 'paused'
@@ -116,7 +117,7 @@ export function useContainerActions(environment: Environment, projectName: strin
   async function execute(action: ContainerAction, scope: ContainerScope) {
     if (running.current || !containers) return
     const ids = scope === 'all' ? [] : containers
-      .filter(item => selected.has(item.id) && canChangeContainer(action, item.state))
+      .filter(item => selected.has(item.id) && (action === 'rebuild' || canChangeContainer(action, item)))
       .map(item => item.id)
     if (scope === 'selected' && !ids.length) return
 

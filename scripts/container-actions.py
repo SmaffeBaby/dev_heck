@@ -1,4 +1,5 @@
 import fcntl
+import itertools
 import json
 import os
 import re
@@ -9,7 +10,9 @@ from pathlib import Path
 
 STARTABLE = {'created', 'exited'}
 STOPPABLE = {'running', 'restarting', 'paused'}
+REBUILDABLE = STARTABLE | {'running'}
 MAX_SELECTION = 128
+COMPOSE_LABEL = 'com.docker.compose.'
 
 
 def emit(event, **details):
@@ -24,7 +27,36 @@ def docker(args, password=None, timeout=9):
                           timeout=timeout, env={**os.environ, 'LC_ALL': 'C'})
 
 
-def project_containers(roots, password):
+def compose_service(labels, roots):
+    directory = labels.get(COMPOSE_LABEL + 'project.working_dir', '')
+    files = labels.get(COMPOSE_LABEL + 'project.config_files', '').split(',')
+    project = labels.get(COMPOSE_LABEL + 'project', '')
+    service = labels.get(COMPOSE_LABEL + 'service', '')
+    if (labels.get(COMPOSE_LABEL + 'oneoff', '').lower() == 'true'
+            or not re.fullmatch(r'[a-z0-9][a-z0-9_-]*', project)
+            or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.-]*', service)
+            or not path_belongs_to_project(os.path.realpath(directory), roots)
+            or not directory.startswith('/')
+            or any(not file.startswith('/') or not path_belongs_to_project(os.path.realpath(file), roots)
+                   for file in files)):
+        return None
+    flags = ('--project-directory', directory, '--project-name', project,
+             *itertools.chain.from_iterable(('-f', file) for file in files))
+    return flags, service
+
+
+def managed_page(row, metadata, roots, environment):
+    root = Path(roots[0])
+    mounts = metadata['mounts']
+    return (environment == 'dev' and not metadata['labels'].get(COMPOSE_LABEL + 'project')
+            and row['Names'] == f'dev-check-{root.name}' and row['Image'] == 'nginx:alpine'
+            and metadata['labels'].get('dev_check.project_path') == str(root)
+            and len(mounts) == 1 and mounts[0].get('Type') == 'bind' and mounts[0].get('RW') is False
+            and mounts[0].get('Source') == str(root / 'index.html')
+            and mounts[0].get('Destination') == '/usr/share/nginx/html/index.html')
+
+
+def project_containers(roots, password, environment):
     args = ['ps', '-a', '--no-trunc', '--format', '{{json .}}']
     for _ in range(2):
         used_password = None
@@ -42,11 +74,19 @@ def project_containers(roots, password):
         if inspected.returncode:
             continue
         metadata = {entry['id']: entry for entry in parse_container_metadata(inspected.stdout).values()}
-        return {
-            row['ID']: {'id': row['ID'], 'name': row['Names'], 'image': row['Image'], 'state': row['State']}
-            for row in sorted(rows, key=lambda row: row['Names'])
-            if row['ID'] in metadata and container_belongs_to_project(metadata[row['ID']], roots)
-        }, used_password
+        containers = {}
+        for row in sorted(rows, key=lambda row: row['Names']):
+            entry = metadata.get(row['ID'])
+            if not entry or not container_belongs_to_project(entry, roots):
+                continue
+            compose = compose_service(entry['labels'], roots)
+            page = managed_page(row, entry, roots, environment)
+            containers[row['ID']] = {
+                'id': row['ID'], 'name': row['Names'], 'image': row['Image'], 'state': row['State'],
+                'rebuildable': compose is not None or page,
+                'compose': compose, 'page': page, 'ports': entry['ports'],
+            }
+        return containers, used_password
     raise RuntimeError('Список контейнеров изменился. Обновите список и повторите действие.')
 
 
@@ -79,7 +119,108 @@ def change_container(container, action, password):
     return False
 
 
-def apply(roots, password, action, scope, selected):
+def rebuild_page(container, root, password):
+    source = Path(root) / 'index.html'
+    if source.is_symlink() or not source.is_file():
+        return 'Стартовая страница проекта недоступна.'
+    bindings = container['ports'].get('80/tcp') or []
+    port = bindings[0].get('HostPort', '') if len(bindings) == 1 and bindings[0].get('HostIp') == '172.29.250.3' else ''
+    if container['state'] == 'running' and not re.fullmatch(r'[0-9]{1,5}', port):
+        return 'Не удалось определить порт опубликованной страницы.'
+
+    old_id, name = container['id'], container['name']
+    backup = f'{name}-previous-{old_id[:12]}'
+    if docker(['rename', old_id, backup], password).returncode:
+        return 'Docker не смог подготовить замену контейнера.'
+    replacement = None
+    stopped = False
+    started = False
+    try:
+        created = docker(['create', '--name', name, '--restart', 'unless-stopped',
+                          '--label', f'dev_check.project_path={root}', '--publish', f'172.29.250.3:{port}:80',
+                          '--mount', f'type=bind,source={source},target=/usr/share/nginx/html/index.html,readonly',
+                          'nginx:alpine'], password, timeout=30)
+        if created.returncode == 0 and re.fullmatch(r'[a-f0-9]{64}', created.stdout.strip()):
+            replacement = created.stdout.strip()
+            if container['state'] == 'running':
+                stopped = docker(['stop', old_id], password, timeout=30).returncode == 0
+            if stopped or container['state'] != 'running':
+                started = docker(['start', replacement], password, timeout=30).returncode == 0
+    finally:
+        if not started:
+            if replacement:
+                docker(['rm', '-f', replacement], password, timeout=30)
+            docker(['rename', old_id, name], password)
+            if stopped:
+                docker(['start', old_id], password, timeout=30)
+    if not started:
+        return 'Docker не смог запустить новый контейнер страницы.'
+    if docker(['rm', old_id], password).returncode:
+        return 'Новый контейнер запущен, но предыдущий контейнер остался на сервере.'
+    return None
+
+
+def rebuild_containers(targets, root, password):
+    groups = {}
+    for container in targets:
+        key = container['compose'] or container['id']
+        groups.setdefault(key, []).append(container)
+
+    failed = skipped = 0
+    for group in groups.values():
+        first = group[0]
+        if any(not item['rebuildable'] or item['state'] not in REBUILDABLE for item in group):
+            for item in group:
+                emit('result', id=item['id'], name=item['name'], outcome='skipped', state=item['state'],
+                     error='Пересборка сейчас недоступна для этого контейнера.')
+                skipped += 1
+            continue
+        for item in group:
+            emit('working', id=item['id'], name=item['name'])
+        error = None
+        try:
+            if first['page']:
+                error = rebuild_page(first, root, password)
+            else:
+                flags, service = first['compose']
+                compose = ['compose', *flags]
+                existing = docker([*compose, 'ps', '--all', '--quiet', service], password, timeout=30)
+                if existing.returncode:
+                    error = 'Не удалось прочитать конфигурацию Docker Compose.'
+                elif set(existing.stdout.split()) != {item['id'] for item in group}:
+                    error = 'Выберите все контейнеры этого сервиса Compose и повторите операцию.'
+                elif docker([*compose, 'up', '--detach', '--build', '--no-deps', '--force-recreate',
+                             '--pull', 'never', '--scale', f'{service}={len(group)}', '--', service],
+                            password, timeout=900).returncode:
+                    error = 'Docker Compose не смог пересобрать сервис.'
+        except subprocess.TimeoutExpired:
+            error = 'Docker не ответил вовремя.'
+
+        for item in group:
+            emit('verifying', id=item['id'], name=item['name'])
+            state = None
+            item_error = error
+            try:
+                checked = docker(['inspect', '--type', 'container', '--format', '{{.Id}} {{json .State}}',
+                                  item['name']], password)
+                if checked.returncode == 0:
+                    new_id, status = checked.stdout.strip().split(' ', 1)
+                    details = json.loads(status)
+                    state = details['Status']
+                    if new_id != item['id'] and (state == 'running' or (item['state'] == 'exited'
+                                                                       and state == 'exited' and details['ExitCode'] == 0)):
+                        if not item_error:
+                            emit('result', id=item['id'], name=item['name'], outcome='done', state=state)
+                            continue
+            except subprocess.TimeoutExpired:
+                pass
+            emit('result', id=item['id'], name=item['name'], outcome='failed', state=state,
+                 error=item_error or 'Не удалось подтвердить запуск нового контейнера.')
+            failed += 1
+    return failed, skipped
+
+
+def apply(roots, password, action, scope, selected, environment):
     emit('discovering')
     with (Path.home() / '.dev-check-container-actions.lock').open('a') as lock:
         try:
@@ -87,7 +228,7 @@ def apply(roots, password, action, scope, selected):
         except BlockingIOError:
             emit('error', error='На этом сервере уже выполняется операция с контейнерами.')
             return
-        containers, used_password = project_containers(roots, password)
+        containers, used_password = project_containers(roots, password, environment)
         eligible = STARTABLE if action == 'start' else STOPPABLE
         if scope == 'selected' and any(item not in containers for item in selected):
             emit('error', error='Список контейнеров проекта изменился. Обновите список и повторите действие.')
@@ -95,6 +236,10 @@ def apply(roots, password, action, scope, selected):
         targets = [container for container in containers.values()
                    if container['id'] in selected or (scope == 'all' and container['state'] in eligible)]
         emit('plan', containers=[{'id': item['id'], 'name': item['name']} for item in targets])
+        if action == 'rebuild':
+            failed, skipped = rebuild_containers(targets, roots[0], used_password)
+            emit('complete', done=len(targets) - failed - skipped, skipped=skipped, failed=failed)
+            return
         failed = 0
         skipped = 0
         for container in targets:
@@ -123,19 +268,20 @@ def main():
     roots = project_roots(path)
     try:
         if action == 'list' and not options:
-            containers, _ = project_containers(roots, password)
-            print(json.dumps(list(containers.values())), flush=True)
+            containers, _ = project_containers(roots, password, environment)
+            public_fields = ('id', 'name', 'image', 'state', 'rebuildable')
+            print(json.dumps([{key: item[key] for key in public_fields} for item in containers.values()]), flush=True)
             return 0
-        if action in ('start', 'stop') and options:
+        if action in ('start', 'stop', 'rebuild') and options:
             scope, *selected = options
             valid_selected = (scope == 'selected' and 1 <= len(selected) <= MAX_SELECTION
                               and len(set(selected)) == len(selected)
                               and all(re.fullmatch(r'[a-f0-9]{64}', item) for item in selected))
-            if (scope == 'all' and not selected) or valid_selected:
-                apply(roots, password, action, scope, selected)
+            if valid_selected or (scope == 'all' and not selected and action != 'rebuild'):
+                apply(roots, password, action, scope, selected, environment)
                 return 0
     except RuntimeError as error:
-        if action in ('start', 'stop'):
+        if action in ('start', 'stop', 'rebuild'):
             emit('error', error=str(error))
             return 0
         return 1

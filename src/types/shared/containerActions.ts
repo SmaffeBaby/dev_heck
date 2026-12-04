@@ -1,4 +1,4 @@
-export type ContainerAction = 'start' | 'stop'
+export type ContainerAction = 'start' | 'stop' | 'rebuild'
 export type ContainerScope = 'all' | 'selected'
 
 export interface ContainerTarget {
@@ -9,6 +9,7 @@ export interface ContainerTarget {
 export interface ProjectContainer extends ContainerTarget {
   image: string
   state: string
+  rebuildable: boolean
 }
 
 export type ContainerProgressEvent =

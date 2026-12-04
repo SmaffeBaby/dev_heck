@@ -40,8 +40,9 @@ export async function changeProjectContainers(request: Request, environment: str
   const action = input?.action
   const scope = input?.scope
   const ids = input?.ids
-  if ((action !== 'start' && action !== 'stop') || !Array.isArray(ids)
+  if ((action !== 'start' && action !== 'stop' && action !== 'rebuild') || !Array.isArray(ids)
       || (scope !== 'all' && scope !== 'selected') || (scope === 'all' && ids.length !== 0)
+      || (action === 'rebuild' && scope !== 'selected')
       || (scope === 'selected' && (ids.length < 1 || ids.length > 128 || new Set(ids).size !== ids.length))
       || !ids.every(id => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id))) {
     return sessionError('Проверьте выбранные контейнеры.', 400)
@@ -84,7 +85,7 @@ export async function changeProjectContainers(request: Request, environment: str
         },
       }).then(async () => {
         if (!completed) return
-        if (environment === 'dev' && action === 'start' && publicationContainerStarted) {
+        if (environment === 'dev' && action !== 'stop' && publicationContainerStarted) {
           const error = await syncPublication(name, () => send({ type: 'checkingPublication' }))
           if (error) {
             send({ type: 'error', error })

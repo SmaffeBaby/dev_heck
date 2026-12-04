@@ -12,13 +12,13 @@ loader.config({ paths: { vs: '/assets/monaco/vs' } })
 interface Props {
   path: string
   content: string
-  saving: boolean
+  readOnly: boolean
   showWhitespace: boolean
   onChange: (content: string) => void
   onSave: () => void
 }
 
-export default function ProjectFileEditor({ path, content, saving, showWhitespace, onChange, onSave }: Props) {
+export default function ProjectFileEditor({ path, content, readOnly, showWhitespace, onChange, onSave }: Props) {
   const instance = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null)
   const textDefined = useRef<MonacoEditor.EndOfLinePreference>(0)
   const setBaseline = useRef<(savedContent: string) => void>(null)
@@ -52,7 +52,7 @@ export default function ProjectFileEditor({ path, content, saving, showWhitespac
       automaticLayout: true,
       lineDecorationsWidth: 9,
       minimap: { enabled: false },
-      readOnly: saving,
+      readOnly,
       renderWhitespace: showWhitespace ? 'all' : 'none',
       scrollBeyondLastLine: false,
       tabSize: 2,
