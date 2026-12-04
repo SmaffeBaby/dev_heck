@@ -1,11 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { getPublicationGuide } from '../../utils/Project/publication'
 
-export function useProjectPublication(name: string, onPublished: (url: string) => void) {
-  const guide = getPublicationGuide(name)
+export function useProjectPublication(onPublished: (url: string) => void) {
   const [publication, setPublication] = useState<
     { status: 'idle' | 'pending' }
-    | { status: 'awaitingForwarding'; port: number }
+    | { status: 'awaitingCertificate' }
     | { status: 'error'; error: string }
   >({ status: 'idle' })
 
@@ -23,8 +21,8 @@ export function useProjectPublication(name: string, onPublished: (url: string) =
         onPublished(result.url)
         return
       }
-      if (result.awaitingForwarding === true && Number.isInteger(result.port)) {
-        setPublication({ status: 'awaitingForwarding', port: result.port })
+      if (result.awaitingCertificate === true) {
+        setPublication({ status: 'awaitingCertificate' })
         return
       }
       if (typeof result.error === 'string') {
@@ -37,5 +35,5 @@ export function useProjectPublication(name: string, onPublished: (url: string) =
     setPublication({ status: 'error', error: 'Не удалось подтвердить публикацию. Повторите попытку.' })
   }
 
-  return { guide, publication, publish }
+  return { publication, publish }
 }

@@ -12,7 +12,7 @@ function shellQuote(value: string) {
 
 export async function runRemotePython(
   id: Environment,
-  file: 'server-inventory.py' | 'dev-projects.py' | 'dev-trash.py' | 'publish-project.py' | 'container-actions.py' | 'project-files.py' | 'machine-metrics.py' | 'project-git.py',
+  file: 'server-inventory.py' | 'dev-projects.py' | 'dev-trash.py' | 'publish-project.py' | 'publish-public-project.py' | 'container-actions.py' | 'project-files.py' | 'machine-metrics.py' | 'project-git.py',
   args: string[],
   options: { timeout: number; passSudoPassword?: boolean; input?: string; onLine?: (line: string) => void },
 ): Promise<{ code: number; output: string }> {
@@ -27,12 +27,14 @@ export async function runRemotePython(
   }
   const files = file === 'server-inventory.py'
     ? ['machine-metrics.py', 'storage-inventory.py', 'project-containers.py', file]
-    : file === 'container-actions.py' || file === 'dev-projects.py' ? ['project-containers.py', file] : [file]
+    : file === 'dev-projects.py' ? ['project-containers.py', 'project-scaffold.py', file]
+      : file === 'publish-public-project.py' ? ['project-scaffold.py', 'public-site-container.py', file]
+        : file === 'container-actions.py' ? ['project-containers.py', 'public-site-container.py', file] : [file]
   const sources = await Promise.all(files.map(name => readFile(`scripts/${name}`, 'utf8')))
   const script = file === 'machine-metrics.py'
     ? `${sources[0]}\nimport json\nprint(json.dumps(machine_metrics()))`
     : sources.join('\n')
-  const runner = file === 'publish-project.py' ? 'sudo -S -p \'\' -- python3' : 'python3'
+  const runner = file === 'publish-project.py' || file === 'publish-public-project.py' ? 'sudo -S -p \'\' -- python3' : 'python3'
   const command = `timeout ${options.timeout}s ${runner} -c ${shellQuote(script)} ${args.map(shellQuote).join(' ')}`
 
   return new Promise((resolve, reject) => {

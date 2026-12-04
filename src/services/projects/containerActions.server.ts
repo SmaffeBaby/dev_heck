@@ -58,6 +58,7 @@ export async function changeProjectContainers(request: Request, environment: str
       let terminal = false
       let completed: Extract<ContainerProgressEvent, { type: 'complete' }> | undefined
       let publicationContainerStarted = false
+      let rebuiltPublicSite: Extract<ContainerProgressEvent, { type: 'result' }> | undefined
       const heartbeat = setInterval(() => {
         if (open) controller.enqueue(encoder.encode(': heartbeat\n\n'))
       }, 5000)
@@ -72,6 +73,11 @@ export async function changeProjectContainers(request: Request, environment: str
                 && (event.outcome === 'done' || event.outcome === 'skipped')) {
               publicationContainerStarted = true
             }
+            if (environment === 'dev' && action === 'rebuild' && event.type === 'result'
+                && event.name === `dev-check-site.${name}` && event.outcome === 'done' && event.state === 'running') {
+              rebuiltPublicSite = event
+              return
+            }
             if (event.type === 'complete') {
               completed = event
               terminal = true
@@ -85,6 +91,23 @@ export async function changeProjectContainers(request: Request, environment: str
         },
       }).then(async () => {
         if (!completed) return
+        if (rebuiltPublicSite) {
+          send({ type: 'checkingPublication' })
+          const refreshed = await runRemotePython('dev', 'publish-public-project.py', ['refresh', name], {
+            timeout: 40, passSudoPassword: true,
+          }).catch(() => null)
+          if (refreshed?.code === 0) {
+            send(rebuiltPublicSite)
+          } else {
+            const error = refreshed?.code === 3
+              ? 'Контейнер пересоздан. Для обновления страницы нужен обычный index.html размером до 64 КиБ.'
+              : refreshed?.code === 8
+                ? 'Контейнер пересоздан. Выполняется другая публикация. Повторите операцию через несколько секунд.'
+                : 'Контейнер пересоздан. Не удалось обновить страницу из index.html.'
+            send({ ...rebuiltPublicSite, outcome: 'failed', error })
+            completed = { ...completed, done: completed.done - 1, failed: completed.failed + 1 }
+          }
+        }
         if (environment === 'dev' && action !== 'stop' && publicationContainerStarted) {
           const error = await syncPublication(name, () => send({ type: 'checkingPublication' }))
           if (error) {

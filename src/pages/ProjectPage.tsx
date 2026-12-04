@@ -15,6 +15,7 @@ import { GitHubIcon } from '../components/shared/GitHubIcon'
 import { useProjectPage } from '../composables/Project/useProjectPage'
 import { dashboardQuery } from '../queries/dashboard'
 import { ProjectNotFoundPage } from './ProjectNotFoundPage'
+import { isManagedPublicProject, publicProjectUrl } from '../utils/Project/publication'
 import { deleteProjectErrors } from '../utils/Project/deleteProject'
 import { isProjectName } from '../utils/shared/projectName'
 
@@ -24,9 +25,9 @@ export function ProjectPage() {
   const navigate = useNavigate({ from: '/projects/$environment/$projectName' })
   const [justPublished, setJustPublished] = useState<{ name: string; url: string }>()
   if (!host || (host.available && !project)) return <ProjectNotFoundPage />
-  const publishedUrl = project?.publishedUrl ?? (host.id === 'dev' && justPublished?.name === projectName ? justPublished.url : undefined)
+  const publishedUrl = host.id === 'dev' && justPublished?.name === projectName ? justPublished.url : project?.publishedUrl
 
-  const canPublish = project?.hasPreview && isProjectName(projectName) && !publishedUrl
+  const canPublish = host.id === 'dev' && project?.hasPreview && isProjectName(projectName) && !isManagedPublicProject(projectName)
   const tab = requestedTab === 'publish' && !canPublish ? 'overview' : requestedTab
 
   return (
@@ -61,7 +62,7 @@ export function ProjectPage() {
               {tab === 'git' && <ProjectGit key={`${host.id}/${projectName}`} environment={host.id} project={projectName} />}
               {tab === 'containers' && <ProjectContainers key={`${host.id}/${projectName}`} environment={host.id} project={project} />}
               {tab === 'files' && <ProjectFiles key={`${host.id}/${projectName}`} environment={host.id} name={projectName} />}
-              {tab === 'publish' && canPublish && <ProjectPublication key={projectName} name={projectName} onPublished={(url) => {
+              {tab === 'publish' && canPublish && <ProjectPublication key={projectName} name={projectName} published={publishedUrl === publicProjectUrl(projectName)} onPublished={(url) => {
                 setJustPublished({ name: projectName, url })
                 void queryClient.invalidateQueries({ queryKey: dashboardQuery.queryKey })
                 void navigate({ to: '.', search: {}, replace: true })

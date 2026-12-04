@@ -17,12 +17,17 @@ export async function handleDeleteProject(request: Request, name: string) {
   try {
     const { code } = await runRemotePython('dev', 'dev-projects.py', ['archive', name], { timeout: 14, passSudoPassword: true })
     if (code === 5) return failure('active')
-    if (code === 4) {
-      invalidateInventory()
-      return sessionError('Проект не найден.', 404)
-    }
-    if (code !== 0) return failure('unavailable')
+    if (code !== 0 && code !== 4) return failure('unavailable')
     invalidateInventory()
+    try {
+      const cleanup = await runRemotePython('dev', 'publish-public-project.py', ['unpublish', name], {
+        timeout: 55, passSudoPassword: true,
+      })
+      if (cleanup.code !== 0) throw new Error('Public publication cleanup failed')
+    } catch {
+      return sessionError('Каталог проекта недоступен. Не удалось снять публичную страницу. Повторите запрос или обратитесь к администратору.', 503)
+    }
+    if (code === 4) return sessionError('Проект не найден.', 404)
     return sessionRedirect(`/?removed=${name}#project-removed`)
   } catch {
     return failure('unavailable')

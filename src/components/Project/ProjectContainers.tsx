@@ -54,7 +54,7 @@ export function ProjectContainers({ environment, project }: { environment: Envir
               <button type="button" className="refresh-button" disabled={busy || !startable.some(item => selected.has(item.id))} onClick={() => void execute('start', 'selected')}><Play size={14} /> Запустить выбранные</button>
               <button type="button" className="refresh-button" disabled={busy || !stoppable.some(item => selected.has(item.id))} onClick={() => void execute('stop', 'selected')}><Square size={14} /> Остановить выбранные</button>
               <button type="button" className="refresh-button" disabled={busy || !rebuildable}
-                title="Пересобрать образы Compose и пересоздать выбранные сервисы. Для готовых образов пересоздаётся контейнер."
+                title="Пересобрать образы Compose и пересоздать выбранные сервисы. Для статических проектов контейнер пересоздаётся и загружает сохранённый index.html."
                 onClick={() => void execute('rebuild', 'selected')}><Wrench size={14} /> Пересобрать выбранные</button>
             </div>
             <div className="container-action-group">

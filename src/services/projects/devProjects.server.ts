@@ -21,8 +21,9 @@ export async function handleCreateProject(request: Request) {
   if (!isProjectName(name)) return formError('invalid', formName)
 
   try {
-    const { code } = await runRemotePython('dev', 'dev-projects.py', ['create', name], { timeout: 10 })
+    const { code } = await runRemotePython('dev', 'publish-public-project.py', ['create', name], { timeout: 65, passSudoPassword: true })
     if (code === 3) return formError('exists', name)
+    if (code === 5) return formError('addressTaken', name)
     if (code !== 0) return formError('unavailable', name)
     invalidateInventory()
     return sessionRedirect(`/projects/dev/${name}?tab=publish`)

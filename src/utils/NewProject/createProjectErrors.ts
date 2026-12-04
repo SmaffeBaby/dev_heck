@@ -1,7 +1,8 @@
 export const createProjectErrors = {
   invalid: 'Используйте 2–48 символов: строчные латинские буквы, цифры, дефис или подчёркивание. Начните с буквы.',
+  addressTaken: 'Домен для этого названия уже занят. Выберите другое название.',
   exists: 'Каталог с таким названием уже есть в Dev-projects.',
-  unavailable: 'Не удалось создать проект на Dev. Проверьте доступность ВМ и попробуйте ещё раз.',
+  unavailable: 'Не удалось создать проект и запустить Nginx. Повторите попытку.',
 } as const
 
 export type CreateProjectError = keyof typeof createProjectErrors

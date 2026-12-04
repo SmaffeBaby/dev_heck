@@ -48,12 +48,23 @@ def compose_service(labels, roots):
 def managed_page(row, metadata, roots, environment):
     root = Path(roots[0])
     mounts = metadata['mounts']
-    return (environment == 'dev' and not metadata['labels'].get(COMPOSE_LABEL + 'project')
-            and row['Names'] == f'dev-check-{root.name}' and row['Image'] == 'nginx:alpine'
-            and metadata['labels'].get('dev_check.project_path') == str(root)
+    labels = metadata['labels']
+    if (environment != 'dev' or labels.get(COMPOSE_LABEL + 'project') or row['Image'] != PUBLIC_SITE_IMAGE
+            or labels.get('dev_check.project_path') != str(root)):
+        return None
+    if row['Names'] == f'dev-check-site.{root.name}' and labels.get('dev_check.public_site') == '1':
+        actual = {(mount.get('Source'), mount.get('Destination'), not mount.get('RW'))
+                  for mount in mounts if mount.get('Type') == 'bind'}
+        expected = {(str(source), destination, readonly)
+                    for source, destination, readonly in public_site_mounts(public_site_path(root.name))}
+        if len(mounts) == len(expected) and actual == expected:
+            return 'public'
+    if (row['Names'] == f'dev-check-{root.name}'
             and len(mounts) == 1 and mounts[0].get('Type') == 'bind' and mounts[0].get('RW') is False
             and mounts[0].get('Source') == str(root / 'index.html')
-            and mounts[0].get('Destination') == '/usr/share/nginx/html/index.html')
+            and mounts[0].get('Destination') == '/usr/share/nginx/html/index.html'):
+        return 'legacy'
+    return None
 
 
 def project_containers(roots, password, environment):
@@ -83,7 +94,7 @@ def project_containers(roots, password, environment):
             page = managed_page(row, entry, roots, environment)
             containers[row['ID']] = {
                 'id': row['ID'], 'name': row['Names'], 'image': row['Image'], 'state': row['State'],
-                'rebuildable': compose is not None or page,
+                'rebuildable': compose is not None or page is not None,
                 'compose': compose, 'page': page, 'ports': entry['ports'],
             }
         return containers, used_password
@@ -120,6 +131,22 @@ def change_container(container, action, password):
 
 
 def rebuild_page(container, root, password):
+    if container['page'] == 'public':
+        project = Path(root)
+        site = public_site_path(project.name)
+        try:
+            with (site / 'project').open() as marker:
+                fcntl.flock(marker, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                if marker.read().strip() != project.name:
+                    return 'Опубликованная страница принадлежит другому проекту.'
+                page = (site / 'index.html').read_bytes()
+                options = public_site_container_options(project, site)
+                return replace_page_container(container, options, password, lambda: public_site_responds(site, page))
+        except BlockingIOError:
+            return 'Для проекта уже выполняется публикация. Повторите попытку.'
+        except OSError:
+            return 'Подготовленная страница проекта недоступна.'
+
     source = Path(root) / 'index.html'
     if source.is_symlink() or not source.is_file():
         return 'Стартовая страница проекта недоступна.'
@@ -128,6 +155,16 @@ def rebuild_page(container, root, password):
     if container['state'] == 'running' and not re.fullmatch(r'[0-9]{1,5}', port):
         return 'Не удалось определить порт опубликованной страницы.'
 
+    options = [
+        '--restart', 'unless-stopped', '--label', f'dev_check.project_path={root}',
+        '--publish', f'172.29.250.3:{port}:80',
+        '--mount', f'type=bind,source={source},target=/usr/share/nginx/html/index.html,readonly',
+        'nginx:alpine',
+    ]
+    return replace_page_container(container, options, password)
+
+
+def replace_page_container(container, options, password, verify=None):
     old_id, name = container['id'], container['name']
     backup = f'{name}-previous-{old_id[:12]}'
     if docker(['rename', old_id, backup], password).returncode:
@@ -136,16 +173,15 @@ def rebuild_page(container, root, password):
     stopped = False
     started = False
     try:
-        created = docker(['create', '--name', name, '--restart', 'unless-stopped',
-                          '--label', f'dev_check.project_path={root}', '--publish', f'172.29.250.3:{port}:80',
-                          '--mount', f'type=bind,source={source},target=/usr/share/nginx/html/index.html,readonly',
-                          'nginx:alpine'], password, timeout=30)
+        created = docker(['create', '--name', name, *options], password, timeout=30)
         if created.returncode == 0 and re.fullmatch(r'[a-f0-9]{64}', created.stdout.strip()):
             replacement = created.stdout.strip()
             if container['state'] == 'running':
                 stopped = docker(['stop', old_id], password, timeout=30).returncode == 0
             if stopped or container['state'] != 'running':
                 started = docker(['start', replacement], password, timeout=30).returncode == 0
+                if started and verify is not None:
+                    started = verify()
     finally:
         if not started:
             if replacement:
