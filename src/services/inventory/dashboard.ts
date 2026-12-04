@@ -6,5 +6,5 @@ import { getCurrentUser } from '../auth/session'
 export const getDashboard = createServerFn({ method: 'GET' }).handler(async () => {
   const user = await getCurrentUser()
   if (!user) throw redirect({ to: '/login' })
-  return { user, inventory: await readInventory() }
+  return { user: { email: user.email }, inventory: await readInventory() }
 })

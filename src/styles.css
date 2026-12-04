@@ -25,6 +25,8 @@
 .dash-nav button[aria-pressed='true'] { background: #23395a; color: #fff; font-weight: 650; }
 .dash-nav button small { margin-left: auto; font-size: 12px; color: #9fb6d3; }
 .dash-account { display: flex; gap: 9px; align-items: center; margin-top: auto; padding: 15px 3px 0; border-top: 1px solid #304057; }
+.account-profile { display: flex; flex: 1 1 auto; min-width: 0; align-items: center; gap: 9px; padding: 3px; border-radius: 7px; color: inherit; }
+.account-profile:hover, .account-profile[aria-current="page"] { background: #253852; color: white; }
 .account-avatar { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #2e4566; color: white; font-size: 12px; font-weight: 700; }
 .account-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .dash-account form { margin-left: auto; }
@@ -240,6 +242,38 @@
 .project-info-list li :is(strong, code) { display: block; overflow-wrap: anywhere; }
 .project-info-list li code { color: var(--muted); font-size: 12px; }
 .project-info-list li > span { flex: 0 0 auto; color: #324d73; font-weight: 650; }
+.profile-settings { display: grid; max-width: 760px; gap: 14px; }
+.profile-details { display: grid; gap: 4px; }
+.profile-details dt { color: var(--muted); font-size: 13px; }
+.profile-details dd { font-weight: 650; overflow-wrap: anywhere; }
+.profile-settings p + p { margin-top: 6px; }
+.profile-github-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 13px; }
+.profile-github-actions a, .profile-github-status a { display: inline-flex; gap: 5px; align-items: center; color: #29569f; }
+.profile-github-actions a:hover, .profile-github-status a:hover { text-decoration: underline; }
+.profile-github-actions button:disabled { opacity: .6; cursor: default; }
+.git-panel { display: grid; gap: 14px; }
+.git-panel a { color: #29569f; overflow-wrap: anywhere; }
+.git-panel a:hover { text-decoration: underline; }
+.git-repo-links, .git-section-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.git-repo-links { margin-block: 10px 4px; }
+.git-repo-links a, .git-section-heading a, .git-section-heading h3 { display: inline-flex; align-items: center; gap: 6px; }
+.git-repo-links select { max-width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: white; }
+.git-account, .git-branch-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.git-account { margin-block: 10px 4px; }
+.git-access-help { display: grid; gap: 7px; margin-block: 10px; }
+.git-access-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.git-access-actions a { display: inline-flex; gap: 6px; align-items: center; }
+.git-branch-button { min-width: 0; padding: 3px 6px; border-radius: 5px; color: #29569f; font-weight: 650; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.git-branch-button:hover, .git-branch-button[aria-pressed="true"] { background: #eaf0fb; }
+.git-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 14px; align-items: start; }
+.git-section { min-width: 0; }
+.git-section-heading { justify-content: space-between; margin-bottom: 10px; }
+.git-section-heading h3 { overflow-wrap: anywhere; color: #284a78; font-weight: 700; }
+.git-section-heading a, .git-section small { color: var(--muted); font-size: 12px; }
+.git-section small time { margin-inline-start: 4px; }
+.git-section .git-tag { align-self: start; max-width: 45%; padding: 2px 6px; border-radius: 5px; background: #edf2fb; font-size: 11px; }
+.git-section .git-tag-success { background: #eaf6ee; color: #276344; }
+.git-section .git-tag-failure { background: #fae9e9; color: #a32a2a; }
 .container-toolbar, .container-action-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .container-toolbar { justify-content: space-between; }
 .container-toolbar h2 { margin: 0; }

@@ -12,7 +12,7 @@ function shellQuote(value: string) {
 
 export async function runRemotePython(
   id: Environment,
-  file: 'server-inventory.py' | 'dev-projects.py' | 'dev-trash.py' | 'publish-project.py' | 'container-actions.py' | 'project-files.py' | 'machine-metrics.py',
+  file: 'server-inventory.py' | 'dev-projects.py' | 'dev-trash.py' | 'publish-project.py' | 'container-actions.py' | 'project-files.py' | 'machine-metrics.py' | 'project-git.py',
   args: string[],
   options: { timeout: number; passSudoPassword?: boolean; input?: string; onLine?: (line: string) => void },
 ): Promise<{ code: number; output: string }> {

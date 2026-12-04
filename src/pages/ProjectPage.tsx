@@ -5,11 +5,13 @@ import { useState } from 'react'
 import { DeleteProjectDialog } from '../components/Project/DeleteProjectDialog'
 import { ProjectContainers } from '../components/Project/ProjectContainers'
 import { ProjectFiles } from '../components/Project/ProjectFiles'
+import { ProjectGit } from '../components/Project/ProjectGit'
 import { ProjectPublication } from '../components/Project/ProjectPublication'
 import { ProjectPrompts } from '../components/Project/ProjectPrompts'
 import { ProjectOverview } from '../components/Project/ProjectOverview'
 import { ProjectStack } from '../components/Project/ProjectStack'
 import { DashboardSidebar } from '../components/shared/DashboardSidebar'
+import { GitHubIcon } from '../components/shared/GitHubIcon'
 import { useProjectPage } from '../composables/Project/useProjectPage'
 import { dashboardQuery } from '../queries/dashboard'
 import { ProjectNotFoundPage } from './ProjectNotFoundPage'
@@ -48,6 +50,7 @@ export function ProjectPage() {
             <>
               <nav className="project-tabs" aria-label="Разделы проекта">
                 <Link from="/projects/$environment/$projectName" to="." search={{}} activeOptions={{ exact: true }} aria-current={tab === 'overview' ? 'page' : undefined}><LayoutGrid size={17} /> Обзор</Link>
+                <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'git' }} activeOptions={{ exact: true }} aria-current={tab === 'git' ? 'page' : undefined}><GitHubIcon size={17} /> Git-проекта</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'containers' }} activeOptions={{ exact: true }} aria-current={tab === 'containers' ? 'page' : undefined}><Box size={17} /> Контейнеры</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'files' }} activeOptions={{ exact: true }} aria-current={tab === 'files' ? 'page' : undefined}><FolderOpen size={17} /> Файлы проекта</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'stack', section }} activeOptions={{ exact: true }} aria-current={tab === 'stack' ? 'page' : undefined}><Braces size={17} /> Стек</Link>
@@ -55,6 +58,7 @@ export function ProjectPage() {
                 {canPublish && <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'publish' }} activeOptions={{ exact: true }} aria-current={tab === 'publish' ? 'page' : undefined}><ShieldCheck size={17} /> Публикация</Link>}
               </nav>
               {tab === 'overview' && <ProjectOverview project={project} />}
+              {tab === 'git' && <ProjectGit key={`${host.id}/${projectName}`} environment={host.id} project={projectName} />}
               {tab === 'containers' && <ProjectContainers key={`${host.id}/${projectName}`} environment={host.id} project={project} />}
               {tab === 'files' && <ProjectFiles key={`${host.id}/${projectName}`} environment={host.id} name={projectName} />}
               {tab === 'publish' && canPublish && <ProjectPublication key={projectName} name={projectName} onPublished={(url) => {

@@ -1,0 +1,66 @@
+import { useQuery } from '@tanstack/react-query'
+import { getRouteApi } from '@tanstack/react-router'
+import { ExternalLink, Unlink, UserRound } from 'lucide-react'
+import { DashboardSidebar } from '../components/shared/DashboardSidebar'
+import { GitHubIcon } from '../components/shared/GitHubIcon'
+import { dashboardQuery } from '../queries/dashboard'
+import { githubConnectionMessages } from '../utils/shared/githubConnection'
+import { projectNavigation } from '../utils/shared/projectNavigation'
+
+const route = getRouteApi('/account')
+
+export function AccountPage() {
+  const { email, github } = route.useLoaderData()
+  const { github: message } = route.useSearch()
+  const { data: dashboard } = useQuery(dashboardQuery)
+
+  return (
+    <div className="dashboard-shell">
+      <DashboardSidebar email={email} projects={dashboard && projectNavigation(dashboard.inventory.hosts)} />
+      <main className="dash-main">
+        <div className="dash-content">
+          <header className="page-heading">
+            <h1>Настройки профиля</h1>
+          </header>
+          <div className="profile-settings">
+            <section className="project-info-card">
+              <h2><UserRound size={18} /> Профиль</h2>
+              <dl className="profile-details">
+                <dt>Электронная почта</dt>
+                <dd>{email ?? 'Не указана'}</dd>
+              </dl>
+            </section>
+            <section className="project-info-card">
+              <h2><GitHubIcon /> GitHub</h2>
+              {message && <p className="dash-alert" role="status">{githubConnectionMessages[message]}</p>}
+              {github.login ? (
+                <p className="profile-github-status">Подключён аккаунт{' '}
+                  <a href={`https://github.com/${github.login}`} target="_blank" rel="noopener noreferrer">
+                    @{github.login} <ExternalLink size={14} aria-hidden="true" />
+                  </a>
+                </p>
+              ) : (
+                <p className="dash-muted">Подключите GitHub, чтобы просматривать доступные вашему аккаунту ветки, коммиты и запуски Actions.</p>
+              )}
+              {!github.enabled && !github.canSetUp && <p className="dash-muted">Откройте панель по HTTPS, чтобы подключить GitHub.</p>}
+              <div className="profile-github-actions">
+                <form action={github.canSetUp ? "/github/setup" : "/github/account"} method="post">
+                  <input type="hidden" name="returnTo" value="account" />
+                  <button type="submit" className={github.login ? 'refresh-button' : 'project-primary'}
+                    name="intent" value={github.login ? 'disconnect' : 'connect'} disabled={!github.enabled && !github.canSetUp}>
+                    {github.login ? <><Unlink size={16} /> Отключить GitHub</> : <><GitHubIcon size={16} /> Подключить GitHub</>}
+                  </button>
+                </form>
+                {github.installationUrl && (
+                  <a href={github.installationUrl} target="_blank" rel="noopener noreferrer">
+                    Установить приложение GitHub <ExternalLink size={14} aria-hidden="true" />
+                  </a>
+                )}
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  )
+}

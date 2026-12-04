@@ -10,12 +10,16 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
 import { Route as CertificatesRouteImport } from './routes/certificates'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as PortsRouteImport } from './routes/ports'
 import { Route as TrashRouteImport } from './routes/trash'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as GithubAccountRouteImport } from './routes/github.account'
+import { Route as GithubCallbackRouteImport } from './routes/github.callback'
+import { Route as GithubSetupRouteImport } from './routes/github.setup'
 import { Route as ProjectDeleteProjectNameRouteImport } from './routes/project-delete.$projectName'
 import { Route as ProjectPreviewProjectNameRouteImport } from './routes/project-preview.$projectName'
 import { Route as ProjectPublishProjectNameRouteImport } from './routes/project-publish.$projectName'
@@ -27,6 +31,11 @@ import { Route as ProjectsEnvironmentProjectNameRouteImport } from './routes/pro
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CertificatesRoute = CertificatesRouteImport.update({
@@ -57,6 +66,21 @@ const TrashRoute = TrashRouteImport.update({
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GithubAccountRoute = GithubAccountRouteImport.update({
+  id: '/github/account',
+  path: '/github/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GithubCallbackRoute = GithubCallbackRouteImport.update({
+  id: '/github/callback',
+  path: '/github/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GithubSetupRoute = GithubSetupRouteImport.update({
+  id: '/github/setup',
+  path: '/github/setup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProjectDeleteProjectNameRoute =
@@ -103,12 +127,16 @@ const ProjectsEnvironmentProjectNameRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/certificates': typeof CertificatesRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/ports': typeof PortsRoute
   '/trash': typeof TrashRoute
   '/api/health': typeof ApiHealthRoute
+  '/github/account': typeof GithubAccountRoute
+  '/github/callback': typeof GithubCallbackRoute
+  '/github/setup': typeof GithubSetupRoute
   '/project-delete/$projectName': typeof ProjectDeleteProjectNameRoute
   '/project-preview/$projectName': typeof ProjectPreviewProjectNameRoute
   '/project-publish/$projectName': typeof ProjectPublishProjectNameRoute
@@ -119,12 +147,16 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/certificates': typeof CertificatesRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/ports': typeof PortsRoute
   '/trash': typeof TrashRoute
   '/api/health': typeof ApiHealthRoute
+  '/github/account': typeof GithubAccountRoute
+  '/github/callback': typeof GithubCallbackRoute
+  '/github/setup': typeof GithubSetupRoute
   '/project-delete/$projectName': typeof ProjectDeleteProjectNameRoute
   '/project-preview/$projectName': typeof ProjectPreviewProjectNameRoute
   '/project-publish/$projectName': typeof ProjectPublishProjectNameRoute
@@ -136,12 +168,16 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/certificates': typeof CertificatesRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/ports': typeof PortsRoute
   '/trash': typeof TrashRoute
   '/api/health': typeof ApiHealthRoute
+  '/github/account': typeof GithubAccountRoute
+  '/github/callback': typeof GithubCallbackRoute
+  '/github/setup': typeof GithubSetupRoute
   '/project-delete/$projectName': typeof ProjectDeleteProjectNameRoute
   '/project-preview/$projectName': typeof ProjectPreviewProjectNameRoute
   '/project-publish/$projectName': typeof ProjectPublishProjectNameRoute
@@ -154,12 +190,16 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account'
     | '/certificates'
     | '/login'
     | '/logout'
     | '/ports'
     | '/trash'
     | '/api/health'
+    | '/github/account'
+    | '/github/callback'
+    | '/github/setup'
     | '/project-delete/$projectName'
     | '/project-preview/$projectName'
     | '/project-publish/$projectName'
@@ -170,12 +210,16 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
     | '/certificates'
     | '/login'
     | '/logout'
     | '/ports'
     | '/trash'
     | '/api/health'
+    | '/github/account'
+    | '/github/callback'
+    | '/github/setup'
     | '/project-delete/$projectName'
     | '/project-preview/$projectName'
     | '/project-publish/$projectName'
@@ -186,12 +230,16 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/account'
     | '/certificates'
     | '/login'
     | '/logout'
     | '/ports'
     | '/trash'
     | '/api/health'
+    | '/github/account'
+    | '/github/callback'
+    | '/github/setup'
     | '/project-delete/$projectName'
     | '/project-preview/$projectName'
     | '/project-publish/$projectName'
@@ -203,12 +251,16 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
   CertificatesRoute: typeof CertificatesRoute
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
   PortsRoute: typeof PortsRoute
   TrashRoute: typeof TrashRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  GithubAccountRoute: typeof GithubAccountRoute
+  GithubCallbackRoute: typeof GithubCallbackRoute
+  GithubSetupRoute: typeof GithubSetupRoute
   ProjectDeleteProjectNameRoute: typeof ProjectDeleteProjectNameRoute
   ProjectPreviewProjectNameRoute: typeof ProjectPreviewProjectNameRoute
   ProjectPublishProjectNameRoute: typeof ProjectPublishProjectNameRoute
@@ -225,6 +277,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/certificates': {
@@ -267,6 +326,27 @@ declare module '@tanstack/react-router' {
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/github/account': {
+      id: '/github/account'
+      path: '/github/account'
+      fullPath: '/github/account'
+      preLoaderRoute: typeof GithubAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/github/callback': {
+      id: '/github/callback'
+      path: '/github/callback'
+      fullPath: '/github/callback'
+      preLoaderRoute: typeof GithubCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/github/setup': {
+      id: '/github/setup'
+      path: '/github/setup'
+      fullPath: '/github/setup'
+      preLoaderRoute: typeof GithubSetupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/project-delete/$projectName': {
@@ -323,12 +403,16 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
   CertificatesRoute: CertificatesRoute,
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
   PortsRoute: PortsRoute,
   TrashRoute: TrashRoute,
   ApiHealthRoute: ApiHealthRoute,
+  GithubAccountRoute: GithubAccountRoute,
+  GithubCallbackRoute: GithubCallbackRoute,
+  GithubSetupRoute: GithubSetupRoute,
   ProjectDeleteProjectNameRoute: ProjectDeleteProjectNameRoute,
   ProjectPreviewProjectNameRoute: ProjectPreviewProjectNameRoute,
   ProjectPublishProjectNameRoute: ProjectPublishProjectNameRoute,

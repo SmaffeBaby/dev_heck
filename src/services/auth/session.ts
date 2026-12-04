@@ -11,5 +11,5 @@ export const getCurrentUser = createServerFn({ method: 'GET' }).handler(async ()
     throw new Error('Supabase Auth недоступен. Попробуйте ещё раз.')
   }
 
-  return user ? { email: user.email ?? null } : null
+  return user ? { id: user.id, email: user.email ?? null } : null
 })

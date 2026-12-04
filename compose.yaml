@@ -52,6 +52,7 @@ services:
       VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY}
       SUPABASE_INTERNAL_URL: http://api.supabase.internal:8000
       MACHINE_HISTORY_FILE: /app/data/machine-history.json
+      GITHUB_APP_STORE: /app/data/github
     volumes:
       - machine-history:/app/data
     networks:

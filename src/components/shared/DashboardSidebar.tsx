@@ -36,8 +36,11 @@ export function DashboardSidebar({ email, projects, onOverview, overviewActive, 
         <Link className="sidebar-route" to="/trash" activeOptions={{ exact: true, includeSearch: false }}><Trash2 size={18} /><span>Корзина</span></Link>
       </nav>
       <div className="dash-account">
-        <span className="account-avatar" aria-hidden="true">{(email ?? 'D').slice(0, 1).toUpperCase()}</span>
-        <span className="account-name" title={email ?? undefined}>{email ?? 'Пользователь'}</span>
+        <Link to="/account" className="account-profile" aria-label="Настройки профиля" title={email ?? 'Настройки профиля'}
+          activeOptions={{ exact: true, includeSearch: false }}>
+          <span className="account-avatar" aria-hidden="true">{(email ?? 'D').slice(0, 1).toUpperCase()}</span>
+          <span className="account-name">{email ?? 'Пользователь'}</span>
+        </Link>
         <form action="/logout" method="post"><button type="submit" title="Выйти" aria-label="Выйти"><LogOut size={17} /></button></form>
       </div>
     </aside>
