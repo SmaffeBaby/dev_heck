@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, Box, Braces, CircleAlert, ExternalLink, FileText, Folder, FolderOpen, LayoutGrid, Server, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
@@ -10,13 +11,17 @@ import { ProjectOverview } from '../components/Project/ProjectOverview'
 import { ProjectStack } from '../components/Project/ProjectStack'
 import { DashboardSidebar } from '../components/shared/DashboardSidebar'
 import { useProjectPage } from '../composables/Project/useProjectPage'
+import { dashboardQuery } from '../queries/dashboard'
+import { ProjectNotFoundPage } from './ProjectNotFoundPage'
 import { deleteProjectErrors } from '../utils/Project/deleteProject'
 import { isProjectName } from '../utils/shared/projectName'
 
 export function ProjectPage() {
-  const { email, host, project, projects, projectName, deploymentAccess, tab: requestedTab, section, deleteError } = useProjectPage()
+  const { email, host, project, projects, projectName, tab: requestedTab, section, deleteError } = useProjectPage()
+  const queryClient = useQueryClient()
   const navigate = useNavigate({ from: '/projects/$environment/$projectName' })
   const [justPublished, setJustPublished] = useState<{ name: string; url: string }>()
+  if (!host || (host.available && !project)) return <ProjectNotFoundPage />
   const publishedUrl = project?.publishedUrl ?? (host.id === 'dev' && justPublished?.name === projectName ? justPublished.url : undefined)
 
   const canPublish = project?.hasPreview && isProjectName(projectName) && !publishedUrl
@@ -54,10 +59,11 @@ export function ProjectPage() {
               {tab === 'files' && <ProjectFiles key={`${host.id}/${projectName}`} environment={host.id} name={projectName} />}
               {tab === 'publish' && canPublish && <ProjectPublication key={projectName} name={projectName} onPublished={(url) => {
                 setJustPublished({ name: projectName, url })
+                void queryClient.invalidateQueries({ queryKey: dashboardQuery.queryKey })
                 void navigate({ to: '.', search: {}, replace: true })
               }} />}
               {tab === 'stack' && <ProjectStack project={project} section={section} />}
-              {tab === 'prompts' && <ProjectPrompts key={`${host.id}/${projectName}`} project={project} environment={host.id} access={deploymentAccess} />}
+              {tab === 'prompts' && <ProjectPrompts key={`${host.id}/${projectName}`} project={project} environment={host.id} />}
             </>
           ) : <p className="project-empty">Данные окружения пока недоступны.</p>}
         </div>

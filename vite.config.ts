@@ -6,5 +6,5 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   server: { port: 3000 },
-  plugins: [tailwindcss(), tanstackStart(), nitro(), react()],
+  plugins: [tailwindcss(), tanstackStart(), nitro({ plugins: ['./src/services/inventory/machineHistory.plugin.ts'] }), react()],
 })

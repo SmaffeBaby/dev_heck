@@ -1,13 +1,14 @@
-import { getRouteApi, useRouter } from '@tanstack/react-router'
+import { useSuspenseQuery } from '@tanstack/react-query'
+import { getRouteApi } from '@tanstack/react-router'
+import { dashboardQuery } from '../../queries/dashboard'
 import { useState } from 'react'
 import { compareProjects, matches, totalDisk, type Selection, type Sort } from '../../utils/Dashboard/projectList'
 
 const dashboardRoute = getRouteApi('/')
 
 export function useDashboardPage() {
-  const { inventory, user } = dashboardRoute.useLoaderData()
+  const { data: { inventory, user }, refetch } = useSuspenseQuery(dashboardQuery)
   const { removed } = dashboardRoute.useSearch()
-  const router = useRouter()
   const [selection, setSelection] = useState<Selection>('all')
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<Sort>('name')
@@ -31,7 +32,7 @@ export function useDashboardPage() {
     setRefreshing(true)
     setFailedRefresh(false)
     try {
-      await router.invalidate()
+      await refetch({ throwOnError: true })
     } catch {
       setFailedRefresh(true)
     } finally {

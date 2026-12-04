@@ -11,3 +11,4 @@ public/assets/monaco/
 !.env.example
 supabase/.branches/
 supabase/.temp/
+.data/

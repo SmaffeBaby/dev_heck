@@ -51,6 +51,9 @@ services:
       VITE_SUPABASE_URL: /supabase
       VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY}
       SUPABASE_INTERNAL_URL: http://api.supabase.internal:8000
+      MACHINE_HISTORY_FILE: /app/data/machine-history.json
+    volumes:
+      - machine-history:/app/data
     networks:
       - default
       - supabase
@@ -134,6 +137,7 @@ networks:
     name: supabase_network_dev-check
 
 volumes:
+  machine-history:
   dev-tls-data:
     external: true
     name: magnat-password_local-tls-data

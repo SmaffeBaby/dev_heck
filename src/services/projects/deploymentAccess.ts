@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto'
+import { redirect } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { getCurrentUser } from '../auth/session'
 import { parseDeploymentSsh, type DeploymentAccess } from '../../utils/Project/deploymentPrompt'
 
 export const getDeploymentAccess = createServerFn({ method: 'GET' }).handler(async (): Promise<DeploymentAccess> => {
-  if (!await getCurrentUser()) return {}
+  if (!await getCurrentUser()) throw redirect({ to: '/login' })
 
   const access: DeploymentAccess = {}
   for (const environment of ['dev', 'crm'] as const) {

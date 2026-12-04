@@ -8,3 +8,4 @@ public/assets/monaco
 dist
 node_modules
 supabase
+.data/

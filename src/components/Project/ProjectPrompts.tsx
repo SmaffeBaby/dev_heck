@@ -1,9 +1,12 @@
+import { useSuspenseQuery } from '@tanstack/react-query'
 import { ClipboardCopy, FileText } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { Environment, Project } from '../../types/shared/inventory'
-import { buildDeploymentPrompt, parseDeploymentSsh, type DeploymentAccess, type DeploymentTarget } from '../../utils/Project/deploymentPrompt'
+import { deploymentAccessQuery } from '../../queries/project'
+import { buildDeploymentPrompt, parseDeploymentSsh, type DeploymentTarget } from '../../utils/Project/deploymentPrompt'
 
-export function ProjectPrompts({ project, environment, access }: { project: Project; environment: Environment; access: DeploymentAccess }) {
+export function ProjectPrompts({ project, environment }: { project: Project; environment: Environment }) {
+  const { data: access } = useSuspenseQuery(deploymentAccessQuery)
   const [target, setTarget] = useState<DeploymentTarget>({ host: '', port: '22', user: '', directory: '', url: '' })
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'selected'>('idle')
   const text = useRef<HTMLTextAreaElement>(null)

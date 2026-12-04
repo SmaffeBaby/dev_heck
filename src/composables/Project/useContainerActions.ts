@@ -1,4 +1,6 @@
-import { useRouter } from '@tanstack/react-router'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { dashboardQuery } from '../../queries/dashboard'
+import { projectContainersQuery } from '../../queries/project'
 import { useEffect, useRef, useState } from 'react'
 import type { ContainerAction, ContainerProgressEvent, ContainerScope, ContainerTarget, ProjectContainer } from '../../types/shared/containerActions'
 import type { Environment } from '../../types/shared/inventory'
@@ -70,40 +72,21 @@ async function consumeProgress(body: ReadableStream<Uint8Array>, receive: (event
   }
 }
 
-async function readContainerList(endpoint: string, signal?: AbortSignal): Promise<ProjectContainer[]> {
-  const response = await fetch(endpoint, { signal })
-  if (!response.ok) throw new Error(await response.text())
-  return response.json()
-}
-
 export function useContainerActions(environment: Environment, projectName: string) {
-  const router = useRouter()
+  const queryClient = useQueryClient()
   const endpoint = `/project-containers/${environment}/${encodeURIComponent(projectName)}`
-  const [containers, setContainers] = useState<ProjectContainer[] | null>(null)
-  const [listError, setListError] = useState<string>()
+  const options = projectContainersQuery(endpoint)
+  const { data: containers = null, isError, isFetching, refetch } = useQuery(options)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [batch, setBatch] = useState<Batch>()
   const [busy, setBusy] = useState(false)
   const running = useRef(false)
 
   useEffect(() => {
-    const controller = new AbortController()
-    void readContainerList(endpoint, controller.signal).then(setContainers, () => {
-      if (!controller.signal.aborted) setListError('Не удалось получить список контейнеров.')
-    })
-    return () => controller.abort()
-  }, [endpoint])
-
-  async function refresh() {
-    try {
-      const latest = await readContainerList(endpoint)
-      setContainers(latest)
-      setSelected(previous => new Set(latest.filter(item => previous.has(item.id)).map(item => item.id)))
-      setListError(undefined)
-    } catch {
-      setListError('Не удалось обновить список контейнеров.')
+    if (containers) {
+      setSelected(previous => new Set(containers.filter(item => previous.has(item.id)).map(item => item.id)))
     }
-  }
+  }, [containers])
 
   function toggle(id: string) {
     setSelected(previous => {
@@ -135,11 +118,10 @@ export function useContainerActions(environment: Environment, projectName: strin
       if (!response.body) throw new Error('Сервер не передал данные о прогрессе.')
       await consumeProgress(response.body, event => {
         setBatch(previous => previous && updateBatch(previous, event))
-        if (event.type === 'result') {
+        if (event.type === 'result' && event.state !== null) {
           const { id, state } = event
-          if (state !== null) {
-            setContainers(previous => previous?.map(item => item.id === id ? { ...item, state } : item) ?? null)
-          }
+          queryClient.setQueryData(options.queryKey, previous =>
+            previous?.map(item => item.id === id ? { ...item, state } : item))
         }
         if (event.type === 'complete' || event.type === 'error') finished = true
       })
@@ -148,15 +130,18 @@ export function useContainerActions(environment: Environment, projectName: strin
       const message = error instanceof Error ? error.message : 'Не удалось выполнить операцию.'
       setBatch(previous => previous && { ...previous, phase: 'error', error: message })
     } finally {
-      await refresh()
+      await queryClient.invalidateQueries({ queryKey: options.queryKey, refetchType: 'all' })
       running.current = false
       setBusy(false)
-      void router.invalidate()
+      void queryClient.invalidateQueries({ queryKey: dashboardQuery.queryKey })
     }
   }
 
   return {
-    containers, listError, busy, selected, batch, toggle, execute, refresh,
+    containers, busy, selected, batch, toggle, execute,
+    refreshing: isFetching,
+    listError: isError ? (containers ? 'Не удалось обновить список контейнеров.' : 'Не удалось получить список контейнеров.') : undefined,
+    refresh: refetch,
     toggleAll: () => setSelected(selected.size === containers?.length ? new Set() : new Set(containers?.map(item => item.id))),
   }
 }

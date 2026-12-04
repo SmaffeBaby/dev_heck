@@ -1,12 +1,11 @@
-import { getRouteApi } from '@tanstack/react-router'
+import { useSuspenseQuery } from '@tanstack/react-query'
 import { CertificatesPanel } from '../components/Certificates/CertificatesPanel'
 import { DashboardSidebar } from '../components/shared/DashboardSidebar'
+import { dashboardQuery } from '../queries/dashboard'
 import { projectNavigation } from '../utils/shared/projectNavigation'
 
-const route = getRouteApi('/certificates')
-
 export function CertificatesPage() {
-  const { inventory, user } = route.useLoaderData()
+  const { data: { inventory, user } } = useSuspenseQuery(dashboardQuery)
   return (
     <div className="dashboard-shell">
       <DashboardSidebar email={user.email} projects={projectNavigation(inventory.hosts)} />

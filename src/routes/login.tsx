@@ -6,8 +6,9 @@ import { parseLoginSearch } from '../utils/Login/loginErrors'
 
 export const Route = createFileRoute('/login')({
   validateSearch: parseLoginSearch,
-  beforeLoad: async () => {
+  beforeLoad: async ({ context }) => {
     if (await getCurrentUser()) throw redirect({ to: '/' })
+    context.queryClient.clear()
   },
   headers: () => ({ 'Cache-Control': 'private, no-store' }),
   head: () => ({ meta: [{ title: 'Вход · dev_check' }] }),

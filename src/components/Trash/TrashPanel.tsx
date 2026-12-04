@@ -1,7 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { RotateCcw, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTrashDialog } from '../../composables/Trash/useTrashDialog'
+import { dashboardQuery } from '../../queries/dashboard'
 import { parsePublicationPort } from '../../utils/Project/publication'
 import { getWindowsPortRemovalCommands, parseTrashResult, trashMessages, type TrashEntry, type TrashResult } from '../../utils/Trash/trash'
 
@@ -10,6 +12,7 @@ const trashUrl = '/trash'
 
 export function TrashPanel({ entries, result }: { entries: TrashEntry[] | null; result?: TrashResult }) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [cleanup, setCleanup] = useState(false)
   const [pending, setPending] = useState(false)
   const [outcome, setOutcome] = useState<{ result: TrashResult; releasedPorts: number[] }>()
@@ -43,10 +46,12 @@ export function TrashPanel({ entries, result }: { entries: TrashEntry[] | null; 
         : []
       setOutcome({ result: parseTrashResult(data).result ?? 'unavailable', releasedPorts })
       close()
+      void queryClient.invalidateQueries({ queryKey: dashboardQuery.queryKey })
       void router.invalidate()
     } catch {
       setOutcome({ result: 'unavailable', releasedPorts: [] })
       close()
+      void queryClient.invalidateQueries({ queryKey: dashboardQuery.queryKey })
       void router.invalidate()
     } finally {
       setPending(false)

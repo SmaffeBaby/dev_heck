@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { Activity, CircleAlert, Database, Folder, FolderOpen, HardDrive, RefreshCw } from 'lucide-react'
 import { CapacityBar } from '../components/Dashboard/CapacityBar'
+import { lazy, Suspense } from 'react'
 import { ProjectsTable } from '../components/Dashboard/ProjectsTable'
 import { StorageBreakdown } from '../components/Dashboard/StorageBreakdown'
 import { VirtualMachineCard } from '../components/Dashboard/VirtualMachineCard'
@@ -9,6 +10,7 @@ import { useDashboardPage } from '../composables/Dashboard/useDashboardPage'
 import { bytes } from '../utils/shared/formatBytes'
 import { projectNavigation } from '../utils/shared/projectNavigation'
 
+const MachineHistoryCharts = lazy(() => import('../components/Dashboard/MachineHistoryCharts'))
 const time = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
 function percent(part: number, total: number) {
@@ -80,6 +82,9 @@ export function DashboardPage() {
           <section aria-labelledby="machines-title" className="dash-section">
             <h2 id="machines-title">Виртуальные машины</h2>
             <div className="machine-grid">{active.map(host => <VirtualMachineCard key={host.id} host={host} />)}</div>
+            <Suspense fallback={<p className="machine-message" role="status">Загружаем графики…</p>}>
+              <MachineHistoryCharts hosts={active} />
+            </Suspense>
           </section>
 
           {removed && <p id="project-removed" className="dash-notice" role="status">Проект <strong>{removed}</strong> перемещён в <Link to="/trash">корзину</Link>.</p>}

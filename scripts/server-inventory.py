@@ -5,7 +5,6 @@ import re
 import socket
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 
@@ -174,35 +173,6 @@ def volumes():
     return sorted(disks, key=lambda row: row['path'])
 
 
-def server_memory():
-    text = Path('/proc/meminfo').read_text()
-    memory = {key: int(value) * 1024 for key, value in re.findall(r'^(MemTotal|MemAvailable):\s+(\d+)', text, re.M)}
-    return {'totalBytes': memory['MemTotal'], 'usedBytes': memory['MemTotal'] - memory['MemAvailable']}
-
-
-def cpu_times():
-    with open('/proc/stat') as stat:
-        fields = stat.readline().split()
-    if fields[0] != 'cpu' or len(fields) < 9:
-        raise ValueError('CPU counters are unavailable')
-    counters = [int(value) for value in fields[1:9]]
-    return sum(counters), counters[3] + counters[4]
-
-
-def cpu_percent():
-    try:
-        total, idle = cpu_times()
-        time.sleep(0.6)
-        next_total, next_idle = cpu_times()
-        elapsed = next_total - total
-        if elapsed <= 0:
-            return None
-        busy = 1 - (next_idle - idle) / elapsed
-        return round(max(0, min(1, busy)) * 100, 1)
-    except (OSError, ValueError, IndexError):
-        return None
-
-
 def collect():
     root = HOME / ('dev-projects' if GROUP == 'dev' else 'magnat')
     paths = sorted(path for path in root.iterdir() if path.is_dir() and not path.is_symlink()
@@ -213,7 +183,7 @@ def collect():
         rows, docker_ports_available = runtime()
         projects = list(pool.map(lambda path: project(path, rows), paths))
     return {'hostname': socket.gethostname(), 'available': True, 'disks': disks, 'storage': storage.result(),
-            'memory': server_memory(), 'cpuPercent': cpu_percent(),
+            **machine_metrics(),
             'dockerPortsAvailable': docker_ports_available, 'projects': projects}
 
 

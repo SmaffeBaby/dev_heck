@@ -20,7 +20,7 @@ const actionLabels = {
 }
 
 export function ProjectContainers({ environment, project }: { environment: Environment; project: Project }) {
-  const { containers, listError, busy, selected, batch, toggle, toggleAll, execute, refresh } = useContainerActions(environment, project.name)
+  const { containers, listError, busy, refreshing, selected, batch, toggle, toggleAll, execute, refresh } = useContainerActions(environment, project.name)
   const startable = containers?.filter(item => canChangeContainer('start', item)) ?? []
   const stoppable = containers?.filter(item => canChangeContainer('stop', item)) ?? []
   const rebuildable = containers?.some(item => selected.has(item.id) && canChangeContainer('rebuild', item))
@@ -39,7 +39,7 @@ export function ProjectContainers({ environment, project }: { environment: Envir
     <section className="project-info-card">
       <div className="container-toolbar">
         <h2><Box size={18} /> Контейнеры</h2>
-        <button type="button" className="refresh-button" disabled={busy} onClick={() => void refresh()}>
+        <button type="button" className="refresh-button" disabled={busy || refreshing} onClick={() => void refresh()}>
           <RotateCw size={15} /> Обновить список
         </button>
       </div>
