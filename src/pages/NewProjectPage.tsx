@@ -5,7 +5,7 @@ import { CreateProjectForm } from '../components/NewProject/CreateProjectForm'
 import { DashboardSidebar } from '../components/shared/DashboardSidebar'
 import { dashboardQuery } from '../queries/dashboard'
 
-import { projectNavigation } from '../utils/shared/projectNavigation'
+import { serverNavigation } from '../utils/shared/serverNavigation'
 
 const route = getRouteApi('/projects/new')
 
@@ -14,7 +14,7 @@ export function NewProjectPage() {
   const { error, name } = route.useSearch()
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar email={user.email} projects={projectNavigation(inventory.hosts)} />
+      <DashboardSidebar email={user.email} servers={serverNavigation(inventory.hosts)} />
       <main className="dash-main">
         <div className="dash-content">
           <Link to="/" className="project-back"><ArrowLeft size={16} /> Все проекты</Link>

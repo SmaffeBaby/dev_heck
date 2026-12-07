@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Activity, CircleAlert, Database, Folder, FolderOpen, HardDrive, RefreshCw, Terminal } from 'lucide-react'
+import { Activity, CircleAlert, Database, FolderOpen, HardDrive, RefreshCw, Terminal } from 'lucide-react'
 import { CapacityBar } from '../components/Dashboard/CapacityBar'
 import { lazy, Suspense } from 'react'
 import { ProjectsTable } from '../components/Dashboard/ProjectsTable'
@@ -8,7 +8,7 @@ import { VirtualMachineCard } from '../components/Dashboard/VirtualMachineCard'
 import { DashboardSidebar } from '../components/shared/DashboardSidebar'
 import { useDashboardPage } from '../composables/Dashboard/useDashboardPage'
 import { bytes } from '../utils/shared/formatBytes'
-import { projectNavigation } from '../utils/shared/projectNavigation'
+import { serverNavigation } from '../utils/shared/serverNavigation'
 
 const MachineHistoryCharts = lazy(() => import('../components/Dashboard/MachineHistoryCharts'))
 const time = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit', second: '2-digit' })
@@ -19,20 +19,14 @@ function percent(part: number, total: number) {
 
 export function DashboardPage() {
   const {
-    inventory, email, removed, selection, setSelection, query, setQuery, sort, setSort,
+    inventory, email, removed, selection, query, setQuery, sort, setSort,
     refreshing, failedRefresh, active, certificates, capacity, hasDiskData, online, count,
     groups, visibleCount, refresh,
   } = useDashboardPage()
 
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar email={email} projects={projectNavigation(inventory.hosts)} overviewActive={selection === 'all'} onOverview={() => setSelection('all')}>
-        {inventory.hosts.map(host => (
-          <button type="button" key={host.id} aria-pressed={selection === host.id} onClick={() => setSelection(host.id)}>
-            <Folder size={18} /><span>{host.label}</span><small>{host.available ? host.projects.length : '—'}</small>
-          </button>
-        ))}
-      </DashboardSidebar>
+      <DashboardSidebar email={email} servers={serverNavigation(inventory.hosts)} />
 
       <main className="dash-main">
         <div className="dash-content">

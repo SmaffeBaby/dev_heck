@@ -15,11 +15,10 @@ interface ProjectDropdownProps<T extends ProjectOption> {
   label: string
   options: T[]
   renderOption: (option: T, close: () => void) => ReactNode
-  sidebar?: boolean
   onClear?: () => void
 }
 
-export function ProjectDropdown<T extends ProjectOption>({ label, options, renderOption, sidebar, onClear }: ProjectDropdownProps<T>) {
+export function ProjectDropdown<T extends ProjectOption>({ label, options, renderOption, onClear }: ProjectDropdownProps<T>) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const dropdown = useRef<HTMLDivElement>(null)
@@ -49,7 +48,7 @@ export function ProjectDropdown<T extends ProjectOption>({ label, options, rende
   }
 
   return (
-    <div ref={dropdown} className={`project-dropdown${sidebar ? ' sidebar-projects' : ''}`}
+    <div ref={dropdown} className="project-dropdown"
       onBlur={event => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close()
       }}
@@ -59,9 +58,9 @@ export function ProjectDropdown<T extends ProjectOption>({ label, options, rende
           close(true)
         }
       }}>
-      <button ref={trigger} className="project-dropdown-trigger" type="button" aria-label={sidebar ? label : `Проект: ${label}`}
+      <button ref={trigger} className="project-dropdown-trigger" type="button" aria-label={`Проект: ${label}`}
         aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => open ? close() : setOpen(true)}>
-        {!sidebar && <span>{label}</span>}
+        <span>{label}</span>
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       {open && (

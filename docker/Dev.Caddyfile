@@ -23,6 +23,13 @@ https://192.168.10.162:3006 {
 		handle @otherSupabasePaths {
 			respond 404
 		}
-		reverse_proxy frontend:80
+		reverse_proxy dev:3000 frontend:80 {
+			lb_policy first
+			fail_duration 2s
+			lb_try_duration 2s
+			transport http {
+				dial_timeout 1s
+			}
+		}
 	}
 }

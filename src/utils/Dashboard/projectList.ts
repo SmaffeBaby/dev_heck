@@ -1,6 +1,5 @@
-import type { Disk, Environment, Project } from '../../types/shared/inventory'
+import type { Disk, Project } from '../../types/shared/inventory'
 
-export type Selection = 'all' | Environment
 export type Sort = 'name' | 'diskBytes' | 'memoryBytes'
 
 export function totalDisk(disks: Disk[]) {

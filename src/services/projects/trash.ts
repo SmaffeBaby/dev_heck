@@ -4,7 +4,7 @@ import { getCurrentUser } from '../auth/session'
 import { readTrash } from './trash.server'
 import { readPublicationPorts } from './publicationPorts.server'
 import { readInventory } from '../inventory/inventory.server'
-import { projectNavigation } from '../../utils/shared/projectNavigation'
+import { serverNavigation } from '../../utils/shared/serverNavigation'
 
 export const getTrash = createServerFn({ method: 'GET' }).handler(async () => {
   const user = await getCurrentUser()
@@ -18,5 +18,5 @@ export const getTrash = createServerFn({ method: 'GET' }).handler(async () => {
       ? ports?.get(entry.name)
       : undefined,
   }))
-  return { email: user.email, entries: withoutConflicts ?? null, projects: projectNavigation(inventory.hosts) }
+  return { email: user.email, entries: withoutConflicts ?? null, servers: serverNavigation(inventory.hosts) }
 })

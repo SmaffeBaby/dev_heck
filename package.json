@@ -14,6 +14,7 @@
     "start": "node .output/server/index.mjs",
     "typecheck": "tsc --noEmit",
     "docker:up": "npm run supabase:start && node scripts/local-env.mjs && docker compose --env-file .env.local up -d --build --wait",
+    "docker:dev": "docker compose --env-file .env.local up --watch dev",
     "docker:stop": "docker compose --env-file .env.local stop",
     "docker:logs": "docker compose --env-file .env.local logs -f",
     "supabase": "supabase",

@@ -1,7 +1,15 @@
-FROM node:24-alpine AS build
+FROM node:24-alpine AS dependencies
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+
+FROM dependencies AS development
+COPY vite.config.ts tsconfig.json ./
+COPY src ./src
+COPY scripts ./scripts
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--strictPort"]
+
+FROM dependencies AS build
 COPY . .
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_PUBLISHABLE_KEY

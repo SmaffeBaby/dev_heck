@@ -5,7 +5,7 @@ import { DashboardSidebar } from '../components/shared/DashboardSidebar'
 import { GitHubIcon } from '../components/shared/GitHubIcon'
 import { dashboardQuery } from '../queries/dashboard'
 import { githubConnectionMessages } from '../utils/shared/githubConnection'
-import { projectNavigation } from '../utils/shared/projectNavigation'
+import { serverNavigation } from '../utils/shared/serverNavigation'
 
 const route = getRouteApi('/account')
 
@@ -16,7 +16,7 @@ export function AccountPage() {
 
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar email={email} projects={dashboard && projectNavigation(dashboard.inventory.hosts)} />
+      <DashboardSidebar email={email} servers={dashboard && serverNavigation(dashboard.inventory.hosts)} />
       <main className="dash-main">
         <div className="dash-content">
           <header className="page-heading">

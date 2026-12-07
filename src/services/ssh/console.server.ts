@@ -35,8 +35,11 @@ function terminalSize(message: string) {
 export default defineWebSocketHandler({
   async upgrade(request) {
     const url = new URL(request.url)
-    const host = request.headers.get('Host') ?? url.host
-    const secure = url.protocol === 'https:' || request.headers.get('X-Forwarded-Proto') === 'https'
+    // Nitro appends its internal WebSocket hop to the proxy's external protocol.
+    const protocol = request.headers.get('X-Forwarded-Proto')?.split(',', 1)[0].trim().toLowerCase()
+    const host = request.headers.get('X-Forwarded-Host')?.split(',', 1)[0].trim()
+      || request.headers.get('Host') || url.host
+    const secure = protocol ? protocol === 'https' || protocol === 'wss' : url.protocol === 'https:' || url.protocol === 'wss:'
     if (request.headers.get('Origin') !== `${secure ? 'https' : 'http'}://${host}`) {
       return new Response(null, { status: 403 })
     }

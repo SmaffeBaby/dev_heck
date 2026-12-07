@@ -20,7 +20,7 @@ import { deleteProjectErrors } from '../utils/Project/deleteProject'
 import { isProjectName } from '../utils/shared/projectName'
 
 export function ProjectPage() {
-  const { email, host, project, projects, projectName, tab: requestedTab, section, deleteError } = useProjectPage()
+  const { email, host, project, servers, projectName, tab: requestedTab, section, deleteError } = useProjectPage()
   const queryClient = useQueryClient()
   const navigate = useNavigate({ from: '/projects/$environment/$projectName' })
   const [justPublished, setJustPublished] = useState<{ name: string; url: string }>()
@@ -32,7 +32,7 @@ export function ProjectPage() {
 
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar email={email} projects={projects} />
+      <DashboardSidebar email={email} servers={servers} />
       <main className="dash-main">
         <div className="dash-content">
           <Link to="/" className="project-back"><ArrowLeft size={16} /> Все проекты</Link>

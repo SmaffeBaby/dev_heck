@@ -6,7 +6,56 @@ x-app-build: &app-build
     VITE_SUPABASE_URL: /supabase
     VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY:?Set VITE_SUPABASE_PUBLISHABLE_KEY in .env.local}
 
+x-app-runtime: &app-runtime
+  env_file:
+    - path: .env.server-inventory.local
+      required: false
+      format: raw
+  environment: &app-environment
+    VITE_SUPABASE_URL: /supabase
+    VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY}
+    SUPABASE_INTERNAL_URL: http://api.supabase.internal:8000
+    MACHINE_HISTORY_FILE: /app/data/machine-history.json
+    GITHUB_APP_STORE: /app/data/github
+  networks:
+    - default
+    - supabase
+
 services:
+  dev:
+    <<: *app-runtime
+    profiles: [development]
+    environment:
+      <<: *app-environment
+      VITE_SUPABASE_URL: /
+    build:
+      context: .
+      target: development
+    ports:
+      - "127.0.0.1:3007:3000"
+    volumes:
+      - development-data:/app/data
+    develop:
+      watch:
+        - action: sync
+          path: ./src
+          target: /app/src
+          initial_sync: true
+        - action: sync
+          path: ./scripts
+          target: /app/scripts
+          initial_sync: true
+        - action: rebuild
+          path: ./package.json
+        - action: rebuild
+          path: ./package-lock.json
+        - action: rebuild
+          path: ./vite.config.ts
+        - action: rebuild
+          path: ./tsconfig.json
+        - action: rebuild
+          path: ./Dockerfile
+
   frontend:
     build:
       <<: *app-build
@@ -40,24 +89,12 @@ services:
     restart: unless-stopped
 
   backend:
+    <<: *app-runtime
     build:
       <<: *app-build
       target: backend
-    env_file:
-      - path: .env.server-inventory.local
-        required: false
-        format: raw
-    environment:
-      VITE_SUPABASE_URL: /supabase
-      VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY}
-      SUPABASE_INTERNAL_URL: http://api.supabase.internal:8000
-      MACHINE_HISTORY_FILE: /app/data/machine-history.json
-      GITHUB_APP_STORE: /app/data/github
     volumes:
       - machine-history:/app/data
-    networks:
-      - default
-      - supabase
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
@@ -138,6 +175,7 @@ networks:
     name: supabase_network_dev-check
 
 volumes:
+  development-data:
   machine-history:
   dev-tls-data:
     external: true
