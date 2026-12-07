@@ -214,9 +214,13 @@ def declared_dependencies(file, content):
 
 def manifest_stack(file, elevated):
     result = {tag: set() for tag in MANIFEST_STACK.get(file.name, ())}
-    if file.name in COMPOSE_FILES | {'Dockerfile', 'tauri.conf.json'}:
+    if file.name in COMPOSE_FILES | {'tauri.conf.json'}:
         return result
     content = run(['head', '-c', '262144', '--', str(file)], elevated).stdout
+    if file.name == 'Dockerfile':
+        for image in re.findall(r'(?im)^\s*FROM\s+(?:--platform=\S+\s+)?([^\s]+)', content):
+            result.update({tag: set() for tag in image_stack(image)})
+        return result
     if file.name == 'package.json':
         result['Node.js'] = set()
     if file.name.startswith('requirements'):
@@ -238,7 +242,16 @@ def technology_evidence():
     return {'manifests': [], 'containers': [], 'packages': set(), 'sections': set()}
 
 
-def project(path, container_rows):
+def image_stack(image):
+    parts = re.split(r'[/:-]', image.lower())
+    return {tag for token, tag in IMAGE_STACK.items() if token in parts}
+
+
+def project(path, container_rows, releases):
+    project_name = path.name
+    release = releases.get(project_name)
+    if release is not None:
+        path = release
     elevated = not os.access(path, os.R_OK | os.X_OK)
     files = {file: manifest_stack(file, elevated) for file in manifests(path, elevated)}
     evidence = {}
@@ -276,9 +289,7 @@ def project(path, container_rows):
         name, image = row['Names'], row['Image']
         ports = metadata['ports'] if metadata else {}
         services.append({'name': name, 'image': image, 'memoryBytes': row.get('memory'), 'ports': ports})
-        parts = re.split(r'[/:-]', image.lower())
-        tags = {tag for token, tag in IMAGE_STACK.items() if token in parts}
-        for tag in tags:
+        for tag in image_stack(image):
             evidence.setdefault(tag, technology_evidence())['containers'].append(name)
 
     if services and 'Docker' not in evidence:
@@ -287,7 +298,8 @@ def project(path, container_rows):
     available = [service['memoryBytes'] for service in services if service['memoryBytes'] is not None]
     memory = None if container_rows is None or (services and not available) else sum(available)
     preview = path / 'index.html'
-    return {'name': path.name, 'path': str(path), 'diskBytes': disk.get(str(path)),
+    return {'name': project_name, 'path': str(path),
+            'managedDeployment': release is not None, 'diskBytes': disk.get(str(path)),
             'hasPreview': GROUP == 'dev' and not preview.is_symlink() and preview.is_file(),
             'diskPartial': sizes.returncode != 0 and str(path) in disk,
             'memoryBytes': memory, 'memoryPartial': memory is not None and len(available) != len(services),
@@ -312,10 +324,13 @@ def collect():
     paths = sorted(path for path in root.iterdir() if path.is_dir() and not path.is_symlink()
                    and not path.name.startswith('.')) if GROUP == 'dev' else [root]
     disks = volumes()
+    release = dev_check_release(GROUP, 'dev-check')
+    releases = {'dev-check': release} if release else {}
+    project_paths = sorted(set(paths) | {root / name for name in releases})
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         storage = pool.submit(storage_inventory, disks, paths, root, PASSWORD)
         rows, docker_ports_available = runtime()
-        projects = list(pool.map(lambda path: project(path, rows), paths))
+        projects = list(pool.map(lambda path: project(path, rows, releases), project_paths))
     return {'hostname': socket.gethostname(), 'available': True, 'disks': disks, 'storage': storage.result(),
             **machine_metrics(),
             'dockerPortsAvailable': docker_ports_available, 'projects': projects}

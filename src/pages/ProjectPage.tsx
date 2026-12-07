@@ -43,7 +43,7 @@ export function ProjectPage() {
             </div>
             <div className="project-controls">
               {publishedUrl && <a className="project-primary" href={publishedUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} /> Открыть сайт</a>}
-              {project && host.id === 'dev' && isProjectName(projectName) && <DeleteProjectDialog key={projectName} name={projectName} />}
+              {project && !project.managedDeployment && host.id === 'dev' && isProjectName(projectName) && <DeleteProjectDialog key={projectName} name={projectName} />}
             </div>
           </header>
           {deleteError && <p className="dash-alert" role="alert"><CircleAlert size={18} /> {deleteProjectErrors[deleteError]} {deleteError === 'active' && <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'containers' }}>К контейнерам</Link>}</p>}

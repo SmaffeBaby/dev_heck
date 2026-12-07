@@ -22,9 +22,9 @@ class FileError(Exception):
     pass
 
 
-def segment(name, environment):
+def segment(name, protected):
     if (not name or name in {'.', '..', *HIDDEN_NAMES} or name.startswith(TEMP_PREFIX)
-            or (environment == 'crm' and (name == '.env' or name.startswith('.env.'))
+            or (protected and (name == '.env' or name.startswith('.env.'))
                 and name not in {'.env.example', '.env.sample', '.env.template'})
             or any(ord(char) < 32 or ord(char) == 127 for char in name)
             or '\\' in name or len(name.encode('utf-8')) > 255):
@@ -32,7 +32,11 @@ def segment(name, environment):
     return name
 
 
-def project_directory(stack, environment, name):
+def project_directory(stack, environment, name, release):
+    if release is not None:
+        root = os.open(release, DIRECTORY)
+        stack.callback(os.close, root)
+        return root
     home = os.open(os.path.expanduser('~'), DIRECTORY)
     stack.callback(os.close, home)
     if environment == 'dev' and 2 <= len(name) <= 48 and re.fullmatch(r'[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*', name):
@@ -60,14 +64,14 @@ def child_directory(stack, parent, name, project_mount):
     return child
 
 
-def list_directory(directory, environment):
+def list_directory(directory, protected):
     entries = []
     with os.scandir(directory) as children:
         for entry in children:
             if entry.name.startswith('._'):  # AppleDouble metadata from macOS archives.
                 continue
             try:
-                name = segment(entry.name, environment)
+                name = segment(entry.name, protected)
                 details = entry.stat(follow_symlinks=False)
             except (FileError, UnicodeError, FileNotFoundError):
                 continue
@@ -154,19 +158,23 @@ def save_text(directory, name, project_mount):
 
 def main():
     environment, name, action, path = sys.argv[1:]
-    parts = [segment(part, environment) for part in path.split('/')] if path else []
+    release = dev_check_release(environment, name)
+    protected = environment == 'crm' or release is not None
+    parts = [segment(part, protected) for part in path.split('/')] if path else []
     if action not in {'list', 'read', 'save'} or (action != 'list' and not parts):
         raise FileError(4)
+    if release is not None and action == 'save':
+        raise FileError(5)
     with ExitStack() as stack:
-        directory = project_directory(stack, environment, name)
+        directory = project_directory(stack, environment, name, release)
         project_mount = mount_id(directory)
         for part in parts if action == 'list' else parts[:-1]:
             directory = child_directory(stack, directory, part, project_mount)
         if action == 'list':
-            result = list_directory(directory, environment)
+            result = list_directory(directory, protected)
         elif action == 'read':
             content, revision, original = read_text(directory, parts[-1], project_mount)
-            result = {'content': content, 'revision': revision, 'writable': can_save(directory, original)}
+            result = {'content': content, 'revision': revision, 'writable': release is None and can_save(directory, original)}
         else:
             result = save_text(directory, parts[-1], project_mount)
         print(json.dumps(result, ensure_ascii=False))

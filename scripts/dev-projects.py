@@ -141,5 +141,7 @@ if operation == 'create':
 if operation == 'preview':
     sys.exit(preview(root, name))
 if operation == 'archive':
+    if dev_check_release('dev', name) is not None:
+        sys.exit(5)
     sys.exit(archive(root, name))
 sys.exit(2)

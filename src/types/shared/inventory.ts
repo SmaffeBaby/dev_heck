@@ -51,6 +51,7 @@ export interface TechnologySources {
 }
 
 export interface Project extends Component {
+  managedDeployment?: boolean
   hasPreview: boolean
   publishedUrl?: string
   diskPartial: boolean
