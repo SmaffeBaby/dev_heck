@@ -17,6 +17,7 @@ import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as PortsRouteImport } from './routes/ports'
 import { Route as TrashRouteImport } from './routes/trash'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ConsoleEnvironmentRouteImport } from './routes/console.$environment'
 import { Route as GithubAccountRouteImport } from './routes/github.account'
 import { Route as GithubCallbackRouteImport } from './routes/github.callback'
 import { Route as GithubSetupRouteImport } from './routes/github.setup'
@@ -66,6 +67,11 @@ const TrashRoute = TrashRouteImport.update({
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConsoleEnvironmentRoute = ConsoleEnvironmentRouteImport.update({
+  id: '/console/$environment',
+  path: '/console/$environment',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GithubAccountRoute = GithubAccountRouteImport.update({
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/ports': typeof PortsRoute
   '/trash': typeof TrashRoute
   '/api/health': typeof ApiHealthRoute
+  '/console/$environment': typeof ConsoleEnvironmentRoute
   '/github/account': typeof GithubAccountRoute
   '/github/callback': typeof GithubCallbackRoute
   '/github/setup': typeof GithubSetupRoute
@@ -154,6 +161,7 @@ export interface FileRoutesByTo {
   '/ports': typeof PortsRoute
   '/trash': typeof TrashRoute
   '/api/health': typeof ApiHealthRoute
+  '/console/$environment': typeof ConsoleEnvironmentRoute
   '/github/account': typeof GithubAccountRoute
   '/github/callback': typeof GithubCallbackRoute
   '/github/setup': typeof GithubSetupRoute
@@ -175,6 +183,7 @@ export interface FileRoutesById {
   '/ports': typeof PortsRoute
   '/trash': typeof TrashRoute
   '/api/health': typeof ApiHealthRoute
+  '/console/$environment': typeof ConsoleEnvironmentRoute
   '/github/account': typeof GithubAccountRoute
   '/github/callback': typeof GithubCallbackRoute
   '/github/setup': typeof GithubSetupRoute
@@ -197,6 +206,7 @@ export interface FileRouteTypes {
     | '/ports'
     | '/trash'
     | '/api/health'
+    | '/console/$environment'
     | '/github/account'
     | '/github/callback'
     | '/github/setup'
@@ -217,6 +227,7 @@ export interface FileRouteTypes {
     | '/ports'
     | '/trash'
     | '/api/health'
+    | '/console/$environment'
     | '/github/account'
     | '/github/callback'
     | '/github/setup'
@@ -237,6 +248,7 @@ export interface FileRouteTypes {
     | '/ports'
     | '/trash'
     | '/api/health'
+    | '/console/$environment'
     | '/github/account'
     | '/github/callback'
     | '/github/setup'
@@ -258,6 +270,7 @@ export interface RootRouteChildren {
   PortsRoute: typeof PortsRoute
   TrashRoute: typeof TrashRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ConsoleEnvironmentRoute: typeof ConsoleEnvironmentRoute
   GithubAccountRoute: typeof GithubAccountRoute
   GithubCallbackRoute: typeof GithubCallbackRoute
   GithubSetupRoute: typeof GithubSetupRoute
@@ -326,6 +339,13 @@ declare module '@tanstack/react-router' {
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/console/$environment': {
+      id: '/console/$environment'
+      path: '/console/$environment'
+      fullPath: '/console/$environment'
+      preLoaderRoute: typeof ConsoleEnvironmentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/github/account': {
@@ -410,6 +430,7 @@ const rootRouteChildren: RootRouteChildren = {
   PortsRoute: PortsRoute,
   TrashRoute: TrashRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ConsoleEnvironmentRoute: ConsoleEnvironmentRoute,
   GithubAccountRoute: GithubAccountRoute,
   GithubCallbackRoute: GithubCallbackRoute,
   GithubSetupRoute: GithubSetupRoute,

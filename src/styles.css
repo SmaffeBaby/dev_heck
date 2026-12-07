@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@xterm/xterm/css/xterm.css";
 
 .dashboard-shell {
   --ink: #162133;
@@ -63,6 +64,15 @@
 .dash-section { margin-top: 24px; }
 .dash-section > h2, .project-title h2 { color: #192942; font-size: 18px; font-weight: 720; letter-spacing: -.02em; }
 .dash-section > h2 { margin-bottom: 10px; }
+.machine-actions { display: flex; margin-bottom: 12px; }
+.dashboard-shell.console-shell { display: block; }
+.console-content { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.console-content h1 { font-size: clamp(24px, 3vw, 36px); font-weight: 720; letter-spacing: -.035em; }
+.console-panel { width: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #111c2c; }
+.console-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; background: #fff; }
+.console-toolbar .connection { margin-left: 0; white-space: normal; }
+.console-terminal { height: max(360px, calc(100dvh - 260px)); padding: 12px; }
+.console-terminal .xterm { height: 100%; }
 .machine-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
 .machine-history { margin-top: 16px; }
 .machine-history-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }

@@ -1,8 +1,8 @@
-import { timingSafeEqual } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { StringDecoder } from 'node:string_decoder'
 import { Client } from 'ssh2'
 import type { Environment } from '../../types/shared/inventory'
+import { getInventoryConnection } from './inventoryConnection.server'
 
 const MAX_OUTPUT = 1024 * 1024
 
@@ -16,15 +16,7 @@ export async function runRemotePython(
   args: string[],
   options: { timeout: number; passSudoPassword?: boolean; input?: string; onLine?: (line: string) => void },
 ): Promise<{ code: number; output: string }> {
-  const prefix = `INVENTORY_${id.toUpperCase()}_`
-  const host = process.env.INVENTORY_HOST
-  const port = Number(process.env[`${prefix}PORT`])
-  const username = process.env[`${prefix}USER`]
-  const password = process.env[`${prefix}PASSWORD`]
-  const key = Buffer.from(process.env[`${prefix}HOST_KEY`] ?? '', 'base64')
-  if (!host || !Number.isInteger(port) || port < 1 || port > 65_535 || !username || !password || !key.length) {
-    throw new Error('Missing inventory SSH configuration')
-  }
+  const connection = getInventoryConnection(id)
   const files = file === 'server-inventory.py'
     ? ['machine-metrics.py', 'storage-inventory.py', 'project-containers.py', file]
     : file === 'dev-projects.py' ? ['project-containers.py', 'project-scaffold.py', file]
@@ -84,13 +76,8 @@ export async function runRemotePython(
           close()
           resolve({ code, output: Buffer.concat(chunks).toString('utf8') })
         })
-      stream.end(options.passSudoPassword ? `${password}\n` : options.input)
+        stream.end(options.passSudoPassword ? `${connection.password}\n` : options.input)
       })
-    }).connect({
-      host, port, username, password,
-      readyTimeout: 8000,
-      algorithms: { serverHostKey: ['ssh-ed25519'] },
-      hostVerifier: (presented: Buffer) => presented.length === key.length && timingSafeEqual(presented, key),
-    })
+    }).connect(connection)
   })
 }

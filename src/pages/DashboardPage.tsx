@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Activity, CircleAlert, Database, Folder, FolderOpen, HardDrive, RefreshCw } from 'lucide-react'
+import { Activity, CircleAlert, Database, Folder, FolderOpen, HardDrive, RefreshCw, Terminal } from 'lucide-react'
 import { CapacityBar } from '../components/Dashboard/CapacityBar'
 import { lazy, Suspense } from 'react'
 import { ProjectsTable } from '../components/Dashboard/ProjectsTable'
@@ -80,6 +80,13 @@ export function DashboardPage() {
           </section>
 
           <section aria-labelledby="machines-title" className="dash-section">
+            {selection !== 'all' && (
+              <div className="machine-actions">
+                <Link to="/console/$environment" params={{ environment: selection }} className="refresh-button">
+                  <Terminal size={16} aria-hidden="true" /> Консоль
+                </Link>
+              </div>
+            )}
             <h2 id="machines-title">Виртуальные машины</h2>
             <div className="machine-grid">{active.map(host => <VirtualMachineCard key={host.id} host={host} />)}</div>
             <Suspense fallback={<p className="machine-message" role="status">Загружаем графики…</p>}>

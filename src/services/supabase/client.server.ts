@@ -1,4 +1,4 @@
-import { createServerClient } from '@supabase/ssr'
+import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr'
 import { getCookies, getRequestProtocol, setCookie, setResponseHeader } from '@tanstack/react-start/server'
 import { getSupabaseConfig, getSupabaseSessionCookie } from './config'
 
@@ -33,4 +33,22 @@ export function createSupabaseServerClient() {
       },
     },
   })
+}
+
+export async function authenticateWebSocket(request: Request, secure: boolean, headers: Headers) {
+  const { url, publishableKey } = getSupabaseServerConfig()
+  const client = createServerClient(url, publishableKey, {
+    cookieOptions: { name: getSupabaseSessionCookie(), httpOnly: true, secure, sameSite: 'lax' },
+    cookies: {
+      getAll: () => parseCookieHeader(request.headers.get('Cookie') ?? '')
+        .flatMap(({ name, value }) => value === undefined ? [] : [{ name, value }]),
+      setAll(cookies) {
+        for (const { name, value, options } of cookies) {
+          headers.append('Set-Cookie', serializeCookieHeader(name, value, options))
+        }
+      },
+    },
+  })
+  const { data: { user }, error } = await client.auth.getUser()
+  return !error && Boolean(user)
 }

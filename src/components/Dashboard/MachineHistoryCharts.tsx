@@ -9,10 +9,12 @@ import { useMemo, useState } from 'react'
 import { machineHistoryQuery } from '../../queries/dashboard'
 import type { Environment, Host } from '../../types/shared/inventory'
 import { machineSampleInterval } from '../../types/shared/machineHistory'
+import { magnitude } from '../../utils/shared/formatNumbers'
 
 const hour = 60 * 60_000
 const ranges = [{ label: '1 ч', hours: 1 }, { label: '6 ч', hours: 6 }, { label: '24 ч', hours: 24 }]
 const timeLabel = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' })
+const tooltipDate = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', dateStyle: 'medium', timeStyle: 'short' })
 const colors: Record<Environment, string> = { dev: '#3466ca', crm: '#277f75' }
 const metrics = [
   { key: 'ramPercent', title: 'Оперативная память', icon: MemoryStick },
@@ -67,7 +69,13 @@ export default function MachineHistoryCharts({ hosts }: { hosts: Host[] }) {
             },
           },
           focus: 'group-x',
-          tooltip,
+          tooltip: {
+            use: tooltip,
+            items: [
+              { channel: 'x', label: 'Дата и время', text: point => tooltipDate.format(point.datum.time) },
+              { channel: 'y', label: 'Использование', text: point => `${magnitude.format(point.datum.value)}%` },
+            ],
+          },
         }),
       }
     })

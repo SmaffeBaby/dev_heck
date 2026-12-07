@@ -10,5 +10,9 @@ export default defineConfig({
   define: {
     __SIMPLE_ICON_SLUGS__: JSON.stringify(Object.values(simpleIcons).map(icon => icon.slug)),
   },
-  plugins: [tailwindcss(), tanstackStart(), nitro({ plugins: ['./src/services/inventory/machineHistory.plugin.ts'] }), react()],
+  plugins: [tailwindcss(), tanstackStart(), nitro({
+    features: { websocket: true },
+    handlers: [{ route: '/api/console/:environment', handler: './src/services/ssh/console.server.ts' }],
+    plugins: ['./src/services/inventory/machineHistory.plugin.ts'],
+  }), react()],
 })
