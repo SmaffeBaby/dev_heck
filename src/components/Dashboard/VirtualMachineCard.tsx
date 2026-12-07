@@ -26,9 +26,12 @@ export function VirtualMachineCard({ host }: { host: Host }) {
         </div>
       )}
       {host.memory && (
-        <div className="machine-metric-label machine-ram">
-          <span><MemoryStick size={14} /> RAM ВМ</span>
-          <strong>{bytes(host.memory.usedBytes)} <span className="dash-muted">/ {bytes(host.memory.totalBytes)}</span></strong>
+        <div className="machine-ram">
+          <div className="machine-metric-label">
+            <span><MemoryStick size={14} /> RAM ВМ</span>
+            <strong>{bytes(host.memory.usedBytes)} <span className="dash-muted">/ {bytes(host.memory.totalBytes)}</span></strong>
+          </div>
+          <CapacityBar used={host.memory.usedBytes} total={host.memory.totalBytes} label={`Занято RAM ВМ ${host.hostname}`} />
         </div>
       )}
       {host.available && (
