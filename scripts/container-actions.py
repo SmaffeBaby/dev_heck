@@ -67,7 +67,7 @@ def managed_page(row, metadata, roots, environment):
     return None
 
 
-def project_containers(roots, password, environment):
+def project_containers(roots, password, environment, read_only=False):
     args = ['ps', '-a', '--no-trunc', '--format', '{{json .}}']
     for _ in range(2):
         used_password = None
@@ -90,8 +90,8 @@ def project_containers(roots, password, environment):
             entry = metadata.get(row['ID'])
             if not entry or not container_belongs_to_project(entry, roots):
                 continue
-            compose = compose_service(entry['labels'], roots)
-            page = managed_page(row, entry, roots, environment)
+            compose = None if read_only else compose_service(entry['labels'], roots)
+            page = None if read_only else managed_page(row, entry, roots, environment)
             containers[row['ID']] = {
                 'id': row['ID'], 'name': row['Names'], 'image': row['Image'], 'state': row['State'],
                 'rebuildable': compose is not None or page is not None,
@@ -291,7 +291,13 @@ def main():
     if len(sys.argv) < 4:
         return 2
     environment, name, action, *options = sys.argv[1:]
-    if environment == 'dev' and re.fullmatch(r'[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*', name) and 2 <= len(name) <= 48:
+    release = dev_check_release(environment, name)
+    if release is not None:
+        if action != 'list':
+            emit('error', error='Контейнеры продакшена управляются через развёртывание.')
+            return 0
+        path = release
+    elif environment == 'dev' and re.fullmatch(r'[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*', name) and 2 <= len(name) <= 48:
         path = Path.home() / 'dev-projects' / name
         if not path.is_dir() or path.is_symlink() or path.parent.is_symlink():
             return 3
@@ -304,7 +310,7 @@ def main():
     roots = project_roots(path)
     try:
         if action == 'list' and not options:
-            containers, _ = project_containers(roots, password, environment)
+            containers, _ = project_containers(roots, password, environment, read_only=release is not None)
             public_fields = ('id', 'name', 'image', 'state', 'rebuildable')
             print(json.dumps([{key: item[key] for key in public_fields} for item in containers.values()]), flush=True)
             return 0

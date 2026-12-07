@@ -48,30 +48,35 @@ export function ProjectContainers({ environment, project }: { environment: Envir
       {containers?.length === 0 && <p className="dash-muted">Контейнеры проекта не найдены.</p>}
       {!!containers?.length && (
         <>
-          <div className="container-toolbar container-actions">
-            <label><input type="checkbox" checked={selected.size === containers.length} disabled={busy} onChange={toggleAll} /> Выбрать все</label>
-            <div className="container-action-group">
-              <button type="button" className="refresh-button" disabled={busy || !startable.some(item => selected.has(item.id))} onClick={() => void execute('start', 'selected')}><Play size={14} /> Запустить выбранные</button>
-              <button type="button" className="refresh-button" disabled={busy || !stoppable.some(item => selected.has(item.id))} onClick={() => void execute('stop', 'selected')}><Square size={14} /> Остановить выбранные</button>
-              <button type="button" className="refresh-button" disabled={busy || !rebuildable}
-                title="Пересобрать образы Compose и пересоздать выбранные сервисы. Для статических проектов контейнер пересоздаётся и загружает сохранённый index.html."
-                onClick={() => void execute('rebuild', 'selected')}><Wrench size={14} /> Пересобрать выбранные</button>
-            </div>
-            <div className="container-action-group">
-              <button type="button" className="refresh-button" disabled={busy || !startable.length} onClick={() => void execute('start', 'all')}><Play size={14} /> Запустить все</button>
-              <button type="button" className="refresh-button" disabled={busy || !stoppable.length} onClick={() => void execute('stop', 'all')}><Square size={14} /> Остановить все</button>
-            </div>
-          </div>
+          {project.managedDeployment
+            ? <p className="dash-muted">Контейнеры продакшена управляются через развёртывание.</p>
+            : <div className="container-toolbar container-actions">
+              <label><input type="checkbox" checked={selected.size === containers.length} disabled={busy} onChange={toggleAll} /> Выбрать все</label>
+              <div className="container-action-group">
+                <button type="button" className="refresh-button" disabled={busy || !startable.some(item => selected.has(item.id))} onClick={() => void execute('start', 'selected')}><Play size={14} /> Запустить выбранные</button>
+                <button type="button" className="refresh-button" disabled={busy || !stoppable.some(item => selected.has(item.id))} onClick={() => void execute('stop', 'selected')}><Square size={14} /> Остановить выбранные</button>
+                <button type="button" className="refresh-button" disabled={busy || !rebuildable}
+                  title="Пересобрать образы Compose и пересоздать выбранные сервисы. Для статических проектов контейнер пересоздаётся и загружает сохранённый index.html."
+                  onClick={() => void execute('rebuild', 'selected')}><Wrench size={14} /> Пересобрать выбранные</button>
+              </div>
+              <div className="container-action-group">
+                <button type="button" className="refresh-button" disabled={busy || !startable.length} onClick={() => void execute('start', 'all')}><Play size={14} /> Запустить все</button>
+                <button type="button" className="refresh-button" disabled={busy || !stoppable.length} onClick={() => void execute('stop', 'all')}><Square size={14} /> Остановить все</button>
+              </div>
+            </div>}
           <ul className="project-info-list container-list">
-            {containers.map(item => (
-              <li key={item.id}>
-                <label>
-                  <input type="checkbox" checked={selected.has(item.id)} disabled={busy} onChange={() => toggle(item.id)} />
-                  <span><strong>{item.name}</strong><code>{item.image}</code></span>
-                </label>
-                <span>{stateLabels[item.state] ?? item.state}{item.state === 'running' && memory.get(item.name) != null && <> · {bytes(memory.get(item.name) ?? null)}</>}</span>
-              </li>
-            ))}
+            {containers.map(item => {
+              const details = <span><strong>{item.name}</strong><code>{item.image}</code></span>
+              return (
+                <li key={item.id}>
+                  {project.managedDeployment ? <div>{details}</div> : <label>
+                    <input type="checkbox" checked={selected.has(item.id)} disabled={busy} onChange={() => toggle(item.id)} />
+                    {details}
+                  </label>}
+                  <span>{stateLabels[item.state] ?? item.state}{item.state === 'running' && memory.get(item.name) != null && <> · {bytes(memory.get(item.name) ?? null)}</>}</span>
+                </li>
+              )
+            })}
           </ul>
         </>
       )}

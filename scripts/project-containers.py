@@ -1,4 +1,23 @@
 import json
+from pathlib import Path
+
+
+DEV_CHECK_ROOT = Path('/srv/dev-check')
+DEV_CHECK_RELEASES = DEV_CHECK_ROOT / 'releases'
+
+
+def dev_check_release(environment, name):
+    if (environment, name) != ('dev', 'dev-check'):
+        return None
+    try:
+        target = (DEV_CHECK_ROOT / 'current').readlink()
+        if not target.is_absolute() and target.parent == Path('releases') and target.name not in {'', '.', '..'}:
+            release = DEV_CHECK_ROOT / target
+            if not release.is_symlink() and (release / 'package.json').is_file():
+                return release
+    except (FileNotFoundError, PermissionError):
+        pass
+    return None
 
 
 PROJECT_DEPLOYMENT_ROOTS = {
@@ -12,6 +31,8 @@ CONTAINER_METADATA_FORMAT = (
 
 
 def project_roots(path):
+    if path.parent == DEV_CHECK_RELEASES:
+        return [str(path), str(DEV_CHECK_ROOT / 'supabase')]
     return [str(path), *PROJECT_DEPLOYMENT_ROOTS.get(path.name, [])]
 
 
