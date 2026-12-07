@@ -75,6 +75,10 @@ fi
 
 (
     cd "$release"
+    if [[ ! -f docker/Production.Caddyfile || ! -s docker/Production.Caddyfile ]]; then
+        echo "Release is missing docker/Production.Caddyfile." >&2
+        exit 1
+    fi
     docker compose --env-file .env.production -f compose.production.yaml -f compose.release.yaml config --quiet
     docker compose --env-file .env.production -f compose.production.yaml -f compose.release.yaml build
 )

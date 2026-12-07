@@ -1,0 +1,25 @@
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	encode zstd gzip
+	@supabase path_regexp ^/supabase/(auth|rest|realtime|storage|functions|graphql)/v1(/|$)
+	@otherSupabasePaths path /supabase /supabase/*
+
+	route {
+		handle @supabase {
+			uri strip_prefix /supabase
+			reverse_proxy api-gw:8000 {
+				header_up X-Forwarded-Proto https
+			}
+		}
+		handle @otherSupabasePaths {
+			respond 404
+		}
+		reverse_proxy frontend:80 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+}
