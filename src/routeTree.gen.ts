@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as CertificatesRouteImport } from './routes/certificates'
+import { Route as DnsRouteImport } from './routes/dns'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as PortsRouteImport } from './routes/ports'
@@ -42,6 +43,11 @@ const AccountRoute = AccountRouteImport.update({
 const CertificatesRoute = CertificatesRouteImport.update({
   id: '/certificates',
   path: '/certificates',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DnsRoute = DnsRouteImport.update({
+  id: '/dns',
+  path: '/dns',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -135,6 +141,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/certificates': typeof CertificatesRoute
+  '/dns': typeof DnsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/ports': typeof PortsRoute
@@ -156,6 +163,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/certificates': typeof CertificatesRoute
+  '/dns': typeof DnsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/ports': typeof PortsRoute
@@ -178,6 +186,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/certificates': typeof CertificatesRoute
+  '/dns': typeof DnsRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/ports': typeof PortsRoute
@@ -201,6 +210,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/certificates'
+    | '/dns'
     | '/login'
     | '/logout'
     | '/ports'
@@ -222,6 +232,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/certificates'
+    | '/dns'
     | '/login'
     | '/logout'
     | '/ports'
@@ -243,6 +254,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/certificates'
+    | '/dns'
     | '/login'
     | '/logout'
     | '/ports'
@@ -265,6 +277,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
   CertificatesRoute: typeof CertificatesRoute
+  DnsRoute: typeof DnsRoute
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
   PortsRoute: typeof PortsRoute
@@ -304,6 +317,13 @@ declare module '@tanstack/react-router' {
       path: '/certificates'
       fullPath: '/certificates'
       preLoaderRoute: typeof CertificatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dns': {
+      id: '/dns'
+      path: '/dns'
+      fullPath: '/dns'
+      preLoaderRoute: typeof DnsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -425,6 +445,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   CertificatesRoute: CertificatesRoute,
+  DnsRoute: DnsRoute,
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
   PortsRoute: PortsRoute,

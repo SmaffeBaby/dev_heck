@@ -1,4 +1,5 @@
 const managedPublicProjects = new Set(['dev-check', 'photobank', 'spief_connect'])
+export const publicProjectAddress = '5.17.30.163'
 
 export function publicProjectLabel(name: string) {
   return name.replaceAll('_', '-')

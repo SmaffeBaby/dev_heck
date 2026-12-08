@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { LogOut, Network, ShieldCheck, Terminal, Trash2 } from 'lucide-react'
+import { Globe, LogOut, Network, ShieldCheck, Terminal, Trash2 } from 'lucide-react'
 import type { ServerNavigation } from '../../utils/shared/serverNavigation'
 import { SidebarServers } from './SidebarServers'
 
@@ -15,6 +15,7 @@ export function DashboardSidebar({ email, servers }: {
         <h2 className="sidebar-tools-title">Инструменты</h2>
         <Link className="sidebar-route" to="/ports" activeOptions={{ exact: true, includeSearch: false }}><Network size={18} /><span>Используемые порты</span></Link>
         <Link className="sidebar-route" to="/certificates" activeOptions={{ exact: true, includeSearch: false }}><ShieldCheck size={18} /><span>TLS-сертификаты</span></Link>
+        <Link className="sidebar-route" to="/dns" activeOptions={{ exact: true, includeSearch: false }}><Globe size={18} /><span>DNS-записи</span></Link>
         <Link className="sidebar-route" to="/trash" activeOptions={{ exact: true, includeSearch: false }}><Trash2 size={18} /><span>Корзина</span></Link>
       </nav>
       <div className="dash-account">

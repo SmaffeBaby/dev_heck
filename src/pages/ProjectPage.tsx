@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { ArrowLeft, Box, Braces, CircleAlert, ExternalLink, FileText, Folder, FolderOpen, LayoutGrid, Server, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { DeleteProjectDialog } from '../components/Project/DeleteProjectDialog'
@@ -22,7 +22,6 @@ import { isProjectName } from '../utils/shared/projectName'
 export function ProjectPage() {
   const { email, host, project, servers, projectName, tab: requestedTab, section, deleteError } = useProjectPage()
   const queryClient = useQueryClient()
-  const navigate = useNavigate({ from: '/projects/$environment/$projectName' })
   const [justPublished, setJustPublished] = useState<{ name: string; url: string }>()
   if (!host || (host.available && !project)) return <ProjectNotFoundPage />
   const publishedUrl = host.id === 'dev' && justPublished?.name === projectName ? justPublished.url : project?.publishedUrl
@@ -65,7 +64,6 @@ export function ProjectPage() {
               {tab === 'publish' && canPublish && <ProjectPublication key={projectName} name={projectName} published={publishedUrl === publicProjectUrl(projectName)} onPublished={(url) => {
                 setJustPublished({ name: projectName, url })
                 void queryClient.invalidateQueries({ queryKey: dashboardQuery.queryKey })
-                void navigate({ to: '.', search: {}, replace: true })
               }} />}
               {tab === 'stack' && <ProjectStack project={project} section={section} />}
               {tab === 'prompts' && <ProjectPrompts key={`${host.id}/${projectName}`} project={project} environment={host.id} />}

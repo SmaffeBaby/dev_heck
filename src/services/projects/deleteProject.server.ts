@@ -1,6 +1,7 @@
 import { getCurrentUser } from '../auth/session'
 import { invalidateInventory } from '../inventory/inventory.server'
 import { runRemotePython } from '../ssh/runRemotePython.server'
+import { forgetPublication } from './publicationJobs.server'
 import type { DeleteProjectError } from '../../utils/Project/deleteProject'
 import { isProjectName } from '../../utils/shared/projectName'
 import { isSameOriginForm, sessionError, sessionRedirect } from '../../utils/shared/sessionForm.server'
@@ -19,6 +20,11 @@ export async function handleDeleteProject(request: Request, name: string) {
     if (code === 5) return failure('active')
     if (code !== 0 && code !== 4) return failure('unavailable')
     invalidateInventory()
+    try {
+      forgetPublication(name)
+    } catch (error) {
+      console.error('Could not clear the archived project publication:', error)
+    }
     try {
       const cleanup = await runRemotePython('dev', 'publish-public-project.py', ['unpublish', name], {
         timeout: 55, passSudoPassword: true,

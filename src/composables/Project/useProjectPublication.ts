@@ -1,39 +1,51 @@
-import { useState, type FormEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, type FormEvent } from 'react'
+import { publicationIsActive, type PublicationStatus } from '../../types/shared/publication'
+import { publicProjectUrl } from '../../utils/Project/publication'
 
-export function useProjectPublication(onPublished: (url: string) => void) {
-  const [publication, setPublication] = useState<
-    { status: 'idle' | 'pending' }
-    | { status: 'awaitingCertificate' }
-    | { status: 'error'; error: string }
-  >({ status: 'idle' })
+async function requestPublication(endpoint: string, init?: RequestInit): Promise<PublicationStatus | null> {
+  const response = await fetch(endpoint, { cache: 'no-store', ...init })
+  const result = await response.json() as { publication?: PublicationStatus | null; error?: string }
+  if (!response.ok || result.publication === undefined) {
+    throw new Error(result.error ?? 'Не удалось получить состояние публикации.')
+  }
+  return result.publication
+}
 
-  async function publish(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (publication.status === 'pending') return
-    const form = event.currentTarget
-    const data = new FormData(form)
-    setPublication({ status: 'pending' })
+export function useProjectPublication(name: string, onPublished: (url: string) => void) {
+  const endpoint = `/project-publish/${name}`
+  const queryClient = useQueryClient()
+  const queryKey = ['project-publication', name] as const
+  const reported = useRef<number | null>(null)
+  const status = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => requestPublication(endpoint, { signal }),
+    refetchInterval: query => publicationIsActive(query.state.data) ? 2000 : false,
+    retry: false,
+  })
+  const start = useMutation({
+    mutationFn: () => requestPublication(endpoint, { method: 'POST' }),
+    onMutate: () => queryClient.cancelQueries({ queryKey, exact: true }),
+    onSuccess: publication => queryClient.setQueryData(queryKey, publication),
+    onError: () => { void status.refetch() },
+  })
 
-    try {
-      const response = await fetch(form.action, { method: 'POST', body: data })
-      const result = await response.json()
-      if (response.ok && result.published === true && typeof result.url === 'string') {
-        onPublished(result.url)
-        return
-      }
-      if (result.awaitingCertificate === true) {
-        setPublication({ status: 'awaitingCertificate' })
-        return
-      }
-      if (typeof result.error === 'string') {
-        setPublication({ status: 'error', error: result.error })
-        return
-      }
-    } catch {
-      // The response can be lost after the server has already applied the route.
+  const publication = status.data
+  useEffect(() => {
+    if (publication?.phase === 'published' && reported.current !== publication.startedAt) {
+      reported.current = publication.startedAt
+      onPublished(publicProjectUrl(name))
     }
-    setPublication({ status: 'error', error: 'Не удалось подтвердить публикацию. Повторите попытку.' })
+  }, [name, onPublished, publication])
+
+  const pending = start.isPending || publicationIsActive(publication)
+  function publish(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!pending) start.mutate()
   }
 
-  return { publication, publish }
+  return {
+    publication, publish, pending,
+    error: start.error?.message ?? status.error?.message ?? publication?.error,
+  }
 }

@@ -182,6 +182,36 @@ def create_project(root, user, name, site):
                 write_atomic(index, cached)
 
 
+def check_site_owner(name, hostname, site):
+    marker = site / 'project'
+    if marker.is_file():
+        return 0 if marker.read_text().strip() == name else 5
+    pattern = f'https://{hostname}:32777 {{'
+    return 5 if pattern in CONFIG.read_text() else 0
+
+
+def prepare_publication(root, user, name, hostname, site):
+    try:
+        read_index(root, name, user)
+    except (OSError, ValueError):
+        return 3
+    return check_site_owner(name, hostname, site)
+
+
+def verify_publication(root, user, name, hostname, site):
+    result = prepare_publication(root, user, name, hostname, site)
+    if result:
+        return result
+    marker = site / 'project'
+    index = site / 'index.html'
+    if not marker.is_file() or not index.is_file():
+        return 6
+    if not verify(hostname, index.read_bytes()):
+        return 7
+    write_atomic(site / 'published', b'')
+    return 0
+
+
 def publish(root, user, name, hostname, slug, site):
     try:
         page = read_index(root, name, user)
@@ -195,14 +225,13 @@ def publish(root, user, name, hostname, slug, site):
     if dns.decode().split() != [IP] or ipv6.strip():
         return 4
 
+    ownership = check_site_owner(name, hostname, site)
+    if ownership:
+        return ownership
     site.mkdir(exist_ok=True, mode=0o755)
     marker = site / 'project'
-    if marker.is_file() and marker.read_text().strip() != name:
-        return 5
     pattern = f'https://{hostname}:32777 {{'
     original = CONFIG.read_bytes()
-    if pattern.encode() in original and not marker.exists():
-        return 5
     if not marker.exists():
         write_atomic(marker, f'{name}\n'.encode())
     with marker.open() as lock:
@@ -310,7 +339,7 @@ def main(args):
     if args == ['list']:
         read_publications(root)
         return 0
-    if len(args) != 2 or args[0] not in ('create', 'publish', 'refresh', 'unpublish'):
+    if len(args) != 2 or args[0] not in ('create', 'prepare', 'publish', 'verify', 'refresh', 'unpublish'):
         return 2
     operation, name = args
     if not 2 <= len(name) <= 48 or not re.fullmatch(PROJECT, name):
@@ -336,6 +365,10 @@ def main(args):
         if operation == 'create':
             return create_project(root, user, name, site)
         hostname = f'{slug}.{DOMAIN}'
+        if operation == 'prepare':
+            return prepare_publication(root, user, name, hostname, site)
+        if operation == 'verify':
+            return verify_publication(root, user, name, hostname, site)
         if operation == 'refresh':
             return refresh_page(root, user, name, hostname, site)
         return publish(root, user, name, hostname, slug, site)
