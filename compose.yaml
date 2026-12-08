@@ -28,13 +28,15 @@ services:
     environment:
       <<: *app-environment
       VITE_SUPABASE_URL: /
+      MACHINE_HISTORY_FILE: /var/lib/dev-check/machine-history.json
+      GITHUB_APP_STORE: /var/lib/dev-check/github
     build:
       context: .
       target: development
     ports:
       - "127.0.0.1:3007:3000"
     volumes:
-      - development-data:/app/data
+      - development-data:/var/lib/dev-check
     develop:
       watch:
         - action: sync
