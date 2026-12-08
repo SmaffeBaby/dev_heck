@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { Activity, CircleAlert, Database, FolderOpen, HardDrive, RefreshCw, Terminal } from 'lucide-react'
 import { CapacityBar } from '../components/Dashboard/CapacityBar'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ProjectsTable } from '../components/Dashboard/ProjectsTable'
 import { StorageBreakdown } from '../components/Dashboard/StorageBreakdown'
 import { VirtualMachineCard } from '../components/Dashboard/VirtualMachineCard'
@@ -17,12 +17,46 @@ function percent(part: number, total: number) {
   return total ? Math.min(100, Math.round(100 * part / total)) : 0
 }
 
+function NearViewport({ children, placeholder }: { children: ReactNode; placeholder: ReactNode }) {
+  const target = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    const element = target.current
+    if (!element) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      setVisible(true)
+      observer.disconnect()
+    }, { rootMargin: '200px' })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  return <div ref={target}>{visible ? children : placeholder}</div>
+}
+
+export function DashboardPending({ email }: { email: string | null }) {
+  return (
+    <div className="dashboard-shell">
+      <DashboardSidebar email={email} />
+      <main className="dash-main" aria-busy="true">
+        <div className="dash-content">
+          <header className="page-heading"><h1>Обзор сервера</h1></header>
+          <div className="summary-card" role="status">Загружаем данные серверов…</div>
+        </div>
+      </main>
+    </div>
+  )
+}
+
 export function DashboardPage() {
   const {
-    inventory, email, removed, selection, query, setQuery, sort, setSort,
+    inventory, email, updating, removed, selection, query, setQuery, sort, setSort,
     refreshing, failedRefresh, active, certificates, capacity, hasDiskData, online, count,
     groups, visibleCount, refresh,
   } = useDashboardPage()
+  const chartsPlaceholder = <p className="machine-message machine-charts-placeholder" role="status">Загружаем графики…</p>
 
   return (
     <div className="dashboard-shell">
@@ -36,7 +70,7 @@ export function DashboardPage() {
               <p>{selection === 'all' ? 'Диски, память и проекты виртуальных машин' : active[0]?.hostname}</p>
             </div>
             <div className="page-actions">
-              <span className="update-time" role="status">{refreshing ? 'Собираем метрики…' : `Обновлено в ${time.format(new Date(inventory.updatedAt))}`}</span>
+              <span className="update-time" role="status">{refreshing || updating ? 'Собираем метрики…' : `Обновлено в ${time.format(new Date(inventory.updatedAt))}`}</span>
               <button type="button" className="refresh-button" onClick={refresh} disabled={refreshing}>
                 <RefreshCw size={16} className={refreshing ? 'spin' : undefined} /> Обновить
               </button>
@@ -83,14 +117,16 @@ export function DashboardPage() {
             )}
             <h2 id="machines-title">Виртуальные машины</h2>
             <div className="machine-grid">{active.map(host => <VirtualMachineCard key={host.id} host={host} />)}</div>
-            <Suspense fallback={<p className="machine-message" role="status">Загружаем графики…</p>}>
-              <MachineHistoryCharts hosts={active} />
-            </Suspense>
+            <NearViewport placeholder={chartsPlaceholder}>
+              <Suspense fallback={chartsPlaceholder}><MachineHistoryCharts hosts={active} /></Suspense>
+            </NearViewport>
           </section>
 
           {removed && <p id="project-removed" className="dash-notice" role="status">Проект <strong>{removed}</strong> перемещён в <Link to="/trash">корзину</Link>.</p>}
           <ProjectsTable groups={groups} certificates={certificates} canCreate={selection !== 'crm'} visibleCount={visibleCount} query={query} onQueryChange={setQuery} sort={sort} onSortChange={setSort} />
-          <StorageBreakdown hosts={active} usedBytes={hasDiskData ? capacity.usedBytes : null} />
+          <NearViewport placeholder={<section className="dash-section"><h2>Что занимает место</h2></section>}>
+            <StorageBreakdown hosts={active} usedBytes={hasDiskData ? capacity.usedBytes : null} />
+          </NearViewport>
         </div>
       </main>
     </div>

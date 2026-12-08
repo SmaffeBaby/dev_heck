@@ -1,6 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { DashboardPage } from '../pages/DashboardPage'
+import { createFileRoute, redirect } from '@tanstack/react-router'
+import { Suspense } from 'react'
+import { DashboardPage, DashboardPending } from '../pages/DashboardPage'
 import { dashboardQuery } from '../queries/dashboard'
+import { getCurrentUser } from '../services/auth/session'
 import type { Environment } from '../types/shared/inventory'
 import { isProjectName } from '../utils/shared/projectName'
 
@@ -9,8 +11,20 @@ export const Route = createFileRoute('/')({
     removed: isProjectName(search.removed) ? search.removed : undefined,
     server: search.server === 'dev' || search.server === 'crm' ? search.server : undefined,
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(dashboardQuery).then(() => undefined),
+  beforeLoad: async () => {
+    const user = await getCurrentUser()
+    if (!user) throw redirect({ to: '/login' })
+    return { dashboardEmail: user.email }
+  },
+  loader: ({ context }) => {
+    void context.queryClient.prefetchQuery(dashboardQuery)
+  },
   headers: () => ({ 'Cache-Control': 'private, no-store' }),
   head: () => ({ meta: [{ title: 'Обзор сервера · dev_check' }] }),
-  component: DashboardPage,
+  component: DashboardRoute,
 })
+
+function DashboardRoute() {
+  const { dashboardEmail } = Route.useRouteContext()
+  return <Suspense fallback={<DashboardPending email={dashboardEmail} />}><DashboardPage /></Suspense>
+}

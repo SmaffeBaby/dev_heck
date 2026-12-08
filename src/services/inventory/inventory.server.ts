@@ -2,17 +2,21 @@ import { runRemotePython } from '../ssh/runRemotePython.server'
 import { readPublicationPorts } from '../projects/publicationPorts.server'
 import { isManagedPublicProject, projectPublicationUrl, publicProjectUrl } from '../../utils/Project/publication'
 import { readCertificates } from './certificates.server'
-import type { Host, Inventory } from '../../types/shared/inventory'
+import type { DiskStorage, Environment, Host, Inventory } from '../../types/shared/inventory'
 
 const environments = [
   { id: 'dev', label: 'Dev-projects', hostname: 'dev-ubuntu-01' },
   { id: 'crm', label: 'CRM', hostname: 'magnat-linux' },
 ] as const
-const CACHE_MS = 20_000
+export const inventoryFreshnessMs = 20_000
+const MAX_STALE_MS = 120_000
+const STORAGE_CACHE_MS = 60_000
+type StorageByHost = Record<Environment, Record<string, DiskStorage | null>>
 
 let cache: Inventory | undefined
 let pending: Promise<Inventory> | undefined
 let revision = 0
+let storageCache: { promise: Promise<StorageByHost>; expiresAt: number } | undefined
 
 async function readPublicSites() {
   try {
@@ -58,10 +62,10 @@ export function invalidateInventory() {
   revision++
   cache = undefined
   pending = undefined
+  storageCache = undefined
 }
 
-export function readInventory() {
-  if (cache && Date.now() - Date.parse(cache.updatedAt) < CACHE_MS) return Promise.resolve(cache)
+function refreshInventory() {
   if (pending) return pending
   const currentRevision = revision
   pending = collectInventory().then(snapshot => {
@@ -71,4 +75,41 @@ export function readInventory() {
     if (revision === currentRevision) pending = undefined
   })
   return pending
+}
+
+export function readInventory(allowStale = false) {
+  const age = cache ? Date.now() - Date.parse(cache.updatedAt) : Infinity
+  if (cache && age < inventoryFreshnessMs) return Promise.resolve(cache)
+
+  const refresh = refreshInventory()
+  if (allowStale && cache && age < MAX_STALE_MS && cache.hosts.some(host => host.available)) {
+    void refresh.catch(() => {})
+    return Promise.resolve(cache)
+  }
+  return refresh
+}
+
+async function collectStorage(): Promise<StorageByHost> {
+  const results = await Promise.all(environments.map(async ({ id }) => {
+    try {
+      const { code, output } = await runRemotePython(id, 'server-inventory.py', [id, 'storage'], {
+        timeout: 38, passSudoPassword: true,
+      })
+      if (code === 0) return [id, JSON.parse(output)] as const
+    } catch {
+      // The breakdown can still show the other machine's volumes.
+    }
+    return [id, {}] as const
+  }))
+  return Object.fromEntries(results) as StorageByHost
+}
+
+export function readDashboardStorage() {
+  const existing = storageCache
+  if (existing && Date.now() < existing.expiresAt) return existing.promise
+  const promise = collectStorage().finally(() => {
+    if (storageCache?.promise === promise) storageCache.expiresAt = Date.now() + STORAGE_CACHE_MS
+  })
+  storageCache = { promise, expiresAt: Infinity }
+  return promise
 }

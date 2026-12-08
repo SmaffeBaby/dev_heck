@@ -14,6 +14,7 @@ type GradientASCIIProps = HTMLAttributes<HTMLDivElement> & {
   dpr?: number
   lightMode?: boolean
   mouseInteraction?: boolean
+  onUnavailable?: () => void
   clickEffect?: 'wave' | 'burst' | 'none'
 }
 

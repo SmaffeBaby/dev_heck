@@ -1,6 +1,7 @@
 import { Link, getRouteApi } from '@tanstack/react-router'
 import { ArrowLeft, Cable, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import '@xterm/xterm/css/xterm.css'
 import type { Environment } from '../types/shared/inventory'
 
 const route = getRouteApi('/console/$environment')

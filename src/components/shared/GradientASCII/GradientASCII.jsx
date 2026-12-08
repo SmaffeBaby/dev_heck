@@ -448,6 +448,7 @@ const GradientASCII = ({
   clickEffect = 'wave',
   intro = true,
   lightMode = false,
+  onUnavailable,
   fontFamily = DEFAULT_FONT,
   dpr,
   className = '',
@@ -496,17 +497,24 @@ const GradientASCII = ({
       depth: false,
       stencil: false
     });
-    if (!container || !canvas || !gl) return undefined;
+    if (!container || !canvas || !gl) {
+      onUnavailable?.();
+      return undefined;
+    }
 
     const parallel = gl.getExtension('KHR_parallel_shader_compile');
     const field = link(gl, FIELD);
     const halo = link(gl, HALO);
     const blur = link(gl, BLUR);
     const composite = link(gl, COMPOSITE);
-    if (!field || !halo || !blur || !composite) return undefined;
+    if (!field || !halo || !blur || !composite) {
+      onUnavailable?.();
+      return undefined;
+    }
     const programs = [field, halo, blur, composite];
     if (!parallel && !programs.every(item => resolve(gl, item))) {
       programs.forEach(item => gl.deleteProgram(item.program));
+      onUnavailable?.();
       return undefined;
     }
     const vao = gl.createVertexArray();
@@ -756,6 +764,7 @@ const GradientASCII = ({
         }
         if (!programs.every(item => resolve(gl, item))) {
           dispose();
+          onUnavailable?.();
           return;
         }
         ready = true;

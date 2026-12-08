@@ -1,13 +1,15 @@
-import { useSuspenseQuery } from '@tanstack/react-query'
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { dashboardQuery } from '../../queries/dashboard'
+import { getDashboard } from '../../services/inventory/dashboard'
 import { useState } from 'react'
 import { compareProjects, matches, totalDisk, type Sort } from '../../utils/Dashboard/projectList'
 
 const dashboardRoute = getRouteApi('/')
 
 export function useDashboardPage() {
-  const { data: { inventory, user }, refetch } = useSuspenseQuery(dashboardQuery)
+  const { data: { inventory, user, updating } } = useSuspenseQuery(dashboardQuery)
+  const queryClient = useQueryClient()
   const { removed, server } = dashboardRoute.useSearch()
   const selection = server ?? 'all'
   const [query, setQuery] = useState('')
@@ -32,7 +34,9 @@ export function useDashboardPage() {
     setRefreshing(true)
     setFailedRefresh(false)
     try {
-      await refetch({ throwOnError: true })
+      await queryClient.cancelQueries({ queryKey: dashboardQuery.queryKey })
+      const data = await getDashboard({ data: { fresh: true } })
+      queryClient.setQueryData(dashboardQuery.queryKey, data)
     } catch {
       setFailedRefresh(true)
     } finally {
@@ -41,7 +45,7 @@ export function useDashboardPage() {
   }
 
   return {
-    inventory, email: user.email, removed, selection, query, setQuery, sort, setSort,
+    inventory, email: user.email, updating, removed, selection, query, setQuery, sort, setSort,
     refreshing, failedRefresh, active, certificates, capacity, hasDiskData, online, count,
     groups, visibleCount, refresh,
   }

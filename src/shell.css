@@ -1,0 +1,38 @@
+body {
+  margin: 0;
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  background: #fff;
+}
+
+.site-wallpaper {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 100svh;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 0, #e1eeff, transparent 53%),
+    linear-gradient(#42bdf0, #859af0 48%, #fff 82%);
+}
+
+.site-wallpaper > .gradient-ascii-container {
+  left: 50%;
+  width: max(100%, 177.78svh);
+  transform: translateX(-50%);
+}
+
+.site-wallpaper-static {
+  background: #fff url("./assets/ascii-wallpaper.webp") center top / max(100%, 177.78svh) 100svh no-repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-wallpaper {
+    background: #fff url("./assets/ascii-wallpaper.webp") center top / max(100%, 177.78svh) 100svh no-repeat;
+  }
+  .site-wallpaper > .gradient-ascii-container { display: none; }
+}
+@media (forced-colors: active) {
+  .site-wallpaper { display: none; }
+}

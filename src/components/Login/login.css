@@ -1,0 +1,31 @@
+.login-page, .login-page * { box-sizing: border-box; }
+.login-page {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 40px 20px;
+  color: #020617;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+.login-card {
+  width: min(100%, 384px);
+  padding: 28px;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+}
+.login-brand { margin: 0 0 8px; color: #115e59; font-size: 14px; font-weight: 500; }
+.login-card h1 { margin: 0 0 28px; font-size: 24px; font-weight: 600; line-height: 1.33; letter-spacing: -.025em; }
+.login-form { display: grid; gap: 20px; }
+.login-form label { display: block; font-size: 14px; font-weight: 500; }
+.login-form input, .login-form button { width: 100%; padding: 10px 12px; border-radius: 8px; font: inherit; }
+.login-form input { display: block; margin-top: 8px; border: 1px solid #94a3b8; color: #020617; font-size: 16px; }
+.login-form button { border: 0; background: #115e59; color: #fff; cursor: pointer; font-size: 14px; font-weight: 600; }
+.login-form button:hover { background: #134e4a; }
+.login-form :focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+.login-error { margin: 0; padding: 8px 12px; border-radius: 8px; background: #fef2f2; color: #991b1b; font-size: 14px; }
+
+@media (min-width: 640px) {
+  .login-card { padding: 36px; }
+}

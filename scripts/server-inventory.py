@@ -319,21 +319,22 @@ def volumes():
     return sorted(disks, key=lambda row: row['path'])
 
 
-def collect():
+def collect(storage_only=False):
     root = HOME / ('dev-projects' if GROUP == 'dev' else 'magnat')
     paths = sorted(path for path in root.iterdir() if path.is_dir() and not path.is_symlink()
                    and not path.name.startswith('.')) if GROUP == 'dev' else [root]
     disks = volumes()
+    if storage_only:
+        return storage_inventory(disks, paths, root, PASSWORD)
     release = dev_check_release(GROUP, 'dev-check')
     releases = {'dev-check': release} if release else {}
     project_paths = sorted(set(paths) | {root / name for name in releases})
+    rows, docker_ports_available = runtime()
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-        storage = pool.submit(storage_inventory, disks, paths, root, PASSWORD)
-        rows, docker_ports_available = runtime()
         projects = list(pool.map(lambda path: project(path, rows, releases), project_paths))
-    return {'hostname': socket.gethostname(), 'available': True, 'disks': disks, 'storage': storage.result(),
+    return {'hostname': socket.gethostname(), 'available': True, 'disks': disks,
             **machine_metrics(),
             'dockerPortsAvailable': docker_ports_available, 'projects': projects}
 
 
-print(json.dumps(collect(), ensure_ascii=True))
+print(json.dumps(collect(storage_only=sys.argv[2:] == ['storage']), ensure_ascii=True))
