@@ -1,6 +1,36 @@
 @import "tailwindcss";
 @import "@xterm/xterm/css/xterm.css";
 
+body {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  background: #fff url("./assets/ascii-wallpaper.webp") center top / max(100%, 177.78svh) 100svh no-repeat;
+}
+
+.site-wallpaper {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 100svh;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.site-wallpaper > .gradient-ascii-container {
+  left: 50%;
+  width: max(100%, 177.78svh);
+  transform: translateX(-50%);
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .site-wallpaper { display: none; }
+}
+
+@media (forced-colors: active) {
+  body { background-image: none; }
+}
+
 .dashboard-shell {
   --ink: #162133;
   --muted: #59677a;
@@ -10,7 +40,7 @@
   display: grid;
   grid-template-columns: calc(230px + 2 * var(--sidebar-inset)) minmax(0, 1fr);
   min-height: 100dvh;
-  background: #f3f6fa;
+  background: rgb(255 255 255 / 54%);
   color: var(--ink);
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   font-size: 14px;
@@ -158,12 +188,15 @@
 .project-row:hover { background: #f9fbff; }
 .project-identity { padding-inline-start: 22px; }
 .project-links { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
-.project-name { position: relative; display: inline-flex; align-items: center; padding-block: 1px; border-radius: 4px; overflow-wrap: anywhere; }
+.project-name { position: relative; display: inline-flex; align-items: center; gap: 6px; padding-block: 1px; border-radius: 4px; overflow-wrap: anywhere; }
 .project-name svg { position: absolute; inset-inline-start: -22px; color: var(--accent); }
+.project-favicon { flex: 0 0 16px; object-fit: contain; }
+.project-favicon[hidden] { display: none; }
 .project-site-link { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 1px 5px; border-radius: 4px; color: #29569c; font-size: 11px; font-weight: 650; }
 .project-site-link:hover { background: #e8efff; text-decoration: underline; }
 .project-name strong { display: block; color: #243d60; font-weight: 700; }
 .project-name:hover strong { color: var(--accent); text-decoration: underline; }
+.project-description { margin-block: 2px 3px; color: #425572; font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
 .project-path { display: block; color: var(--muted); font-size: 11px; font-weight: 400; overflow-wrap: anywhere; }
 .numeric { color: #233957; font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
 .service-count { display: block; color: var(--muted); font-size: 11px; white-space: nowrap; }

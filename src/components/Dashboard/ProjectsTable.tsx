@@ -1,5 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight, ExternalLink, FolderOpen, Plus, Search } from 'lucide-react'
+import { dashboardProjectMetadataQuery } from '../../queries/dashboard'
 import type { CertificateCheck, Host, Project } from '../../types/shared/inventory'
 import type { Sort } from '../../utils/Dashboard/projectList'
 import { projectWebsite } from '../../utils/Dashboard/projectWebsite'
@@ -17,6 +19,8 @@ interface Props {
 }
 
 export function ProjectsTable({ groups, certificates, canCreate, visibleCount, query, onQueryChange, sort, onSortChange }: Props) {
+  const { data: websiteMetadata } = useQuery({ ...dashboardProjectMetadataQuery, enabled: visibleCount > 0 })
+
   return (
     <section aria-labelledby="projects-title" className="dash-section projects-panel">
       <div className="project-toolbar">
@@ -37,6 +41,7 @@ export function ProjectsTable({ groups, certificates, canCreate, visibleCount, q
               <tr className="project-group"><th scope="rowgroup" colSpan={3}><span><FolderOpen size={15} /> {host.label}</span></th></tr>
               {projects.map(project => {
                 const website = projectWebsite(host.id, project, certificates)
+                const metadata = website && websiteMetadata?.[website.url]
                 return (
                   <tr key={project.path} className="project-row">
                     <th scope="row">
@@ -44,6 +49,7 @@ export function ProjectsTable({ groups, certificates, canCreate, visibleCount, q
                         <div className="project-links">
                           <Link to="/projects/$environment/$projectName" params={{ environment: host.id, projectName: project.name }} className="project-name">
                             <ChevronRight size={15} aria-hidden="true" />
+                            {metadata?.favicon && <img key={metadata.favicon} className="project-favicon" src={metadata.favicon} alt="" width={16} height={16} decoding="async" loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true }} />}
                             <strong>{project.name}</strong>
                           </Link>
                           {website && (
@@ -52,6 +58,7 @@ export function ProjectsTable({ groups, certificates, canCreate, visibleCount, q
                             </a>
                           )}
                         </div>
+                        {metadata?.description && <p className="project-description">{metadata.description}</p>}
                         <small className="project-path">{project.path}</small>
                       </div>
                     </th>
