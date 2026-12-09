@@ -1,6 +1,6 @@
 import { Box, Play, RotateCw, Square, Wrench } from 'lucide-react'
-import { canChangeContainer, useContainerActions } from '../../composables/Project/useContainerActions'
-import type { Environment, Project } from '../../types/shared/inventory'
+import { canChangeContainer, type useContainerActions } from '../../composables/Project/useContainerActions'
+import type { Project } from '../../types/shared/inventory'
 import { bytes } from '../../utils/shared/formatBytes'
 
 const stateLabels: Record<string, string> = {
@@ -19,8 +19,8 @@ const actionLabels = {
   rebuild: { title: 'Пересборка контейнеров', working: 'Пересобирается', done: 'Пересоздан' },
 }
 
-export function ProjectContainers({ environment, project }: { environment: Environment; project: Project }) {
-  const { containers, listError, busy, refreshing, selected, batch, toggle, toggleAll, execute, refresh } = useContainerActions(environment, project.name)
+export function ProjectContainers({ actions, project }: { actions: ReturnType<typeof useContainerActions>; project: Project }) {
+  const { containers, listError, busy, refreshing, selected, batch, toggle, toggleAll, execute, refresh } = actions
   const startable = containers?.filter(item => canChangeContainer('start', item)) ?? []
   const stoppable = containers?.filter(item => canChangeContainer('stop', item)) ?? []
   const rebuildable = containers?.some(item => selected.has(item.id) && canChangeContainer('rebuild', item))

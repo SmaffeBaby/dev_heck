@@ -72,11 +72,11 @@ async function consumeProgress(body: ReadableStream<Uint8Array>, receive: (event
   }
 }
 
-export function useContainerActions(environment: Environment, projectName: string) {
+export function useContainerActions(environment: Environment, projectName: string, enabled: boolean) {
   const queryClient = useQueryClient()
   const endpoint = `/project-containers/${environment}/${encodeURIComponent(projectName)}`
   const options = projectContainersQuery(endpoint)
-  const { data: containers = null, isError, isFetching, refetch } = useQuery(options)
+  const { data: containers = null, isError, isFetching, refetch } = useQuery({ ...options, enabled })
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [batch, setBatch] = useState<Batch>()
   const [busy, setBusy] = useState(false)

@@ -43,6 +43,7 @@ export function ProjectsTable({ groups, certificates, canCreate, visibleCount, q
               {projects.map(project => {
                 const website = projectWebsite(host.id, project, certificates)
                 const metadata = website && websiteMetadata?.[website.url]
+                const status = project.services.length ? 'online' : host.dockerPortsAvailable ? 'off' : 'unknown'
                 return (
                   <tr key={project.path} className="project-row">
                     <th scope="row">
@@ -58,6 +59,9 @@ export function ProjectsTable({ groups, certificates, canCreate, visibleCount, q
                               <ExternalLink size={13} aria-hidden="true" /> {website.label}
                             </a>
                           )}
+                          <span className="project-runtime-status" data-status={status}>
+                            {status === 'online' ? 'В сети' : status === 'off' ? 'Выключен' : 'Статус неизвестен'}
+                          </span>
                         </div>
                         {metadata?.description && <p className="project-description">{metadata.description}</p>}
                         <small className="project-path">{project.path}</small>

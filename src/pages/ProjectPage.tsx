@@ -6,6 +6,7 @@ import { DeleteProjectDialog } from '../components/Project/DeleteProjectDialog'
 import { ProjectContainers } from '../components/Project/ProjectContainers'
 import { ProjectFiles } from '../components/Project/ProjectFiles'
 import { ProjectGit } from '../components/Project/ProjectGit'
+import { ProjectPowerSwitch } from '../components/Project/ProjectPowerSwitch'
 import { ProjectPublication } from '../components/Project/ProjectPublication'
 import { ProjectPrompts } from '../components/Project/ProjectPrompts'
 import { ProjectOverview } from '../components/Project/ProjectOverview'
@@ -13,22 +14,33 @@ import { ProjectStack } from '../components/Project/ProjectStack'
 import { DashboardSidebar } from '../components/shared/DashboardSidebar'
 import { GitHubIcon } from '../components/shared/GitHubIcon'
 import { ProjectFavicon } from '../components/shared/ProjectFavicon'
+import { useContainerActions } from '../composables/Project/useContainerActions'
 import { useProjectPage } from '../composables/Project/useProjectPage'
 import { dashboardProjectMetadataQuery, dashboardQuery } from '../queries/dashboard'
 import { ProjectNotFoundPage } from './ProjectNotFoundPage'
+import type { Host } from '../types/shared/inventory'
 import { isManagedPublicProject, publicProjectUrl } from '../utils/Project/publication'
 import { deleteProjectErrors } from '../utils/Project/deleteProject'
 import { isProjectName } from '../utils/shared/projectName'
 
 export function ProjectPage() {
-  const { email, host, project, metadata, servers, projectName, tab: requestedTab, section, deleteError } = useProjectPage()
-  const queryClient = useQueryClient()
-  const [justPublished, setJustPublished] = useState<{ name: string; url: string }>()
+  const data = useProjectPage()
+  const { host, project, projectName } = data
   if (!host || (host.available && !project)) return <ProjectNotFoundPage />
-  const publishedUrl = host.id === 'dev' && justPublished?.name === projectName ? justPublished.url : project?.publishedUrl
+  return <ProjectPageContent key={`${host.id}/${projectName}`} {...data} host={host} />
+}
+
+function ProjectPageContent({ email, host, project, metadata, servers, projectName, tab: requestedTab, section, deleteError }: ReturnType<typeof useProjectPage> & { host: Host }) {
+  const queryClient = useQueryClient()
+  const [justPublished, setJustPublished] = useState<string>()
+  const publishedUrl = host.id === 'dev' ? justPublished ?? project?.publishedUrl : project?.publishedUrl
 
   const canPublish = host.id === 'dev' && project?.hasPreview && isProjectName(projectName) && !isManagedPublicProject(projectName)
   const tab = requestedTab === 'publish' && !canPublish ? 'overview' : requestedTab
+  const canControl = Boolean(project && !project.managedDeployment
+    && (host.id === 'dev' ? isProjectName(projectName) : projectName === 'magnat'))
+  const actions = useContainerActions(host.id, projectName, canControl || Boolean(project && tab === 'containers'))
+  const containerError = actions.batch?.error ?? (actions.batch?.summary?.failed ? 'Не удалось переключить все контейнеры.' : undefined)
 
   return (
     <div className="dashboard-shell">
@@ -61,13 +73,20 @@ export function ProjectPage() {
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'stack', section }} activeOptions={{ exact: true }} aria-current={tab === 'stack' ? 'page' : undefined}><Braces size={17} /> Стек</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'prompts' }} activeOptions={{ exact: true }} aria-current={tab === 'prompts' ? 'page' : undefined}><FileText size={17} /> Промты</Link>
                 {canPublish && <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'publish' }} activeOptions={{ exact: true }} aria-current={tab === 'publish' ? 'page' : undefined}><ShieldCheck size={17} /> Публикация</Link>}
+                {canControl && <ProjectPowerSwitch actions={actions} />}
               </nav>
+              {tab !== 'containers' && containerError && (
+                <p className="dash-alert" role="alert">
+                  <CircleAlert size={18} /> {containerError}
+                  <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'containers' }}>К контейнерам</Link>
+                </p>
+              )}
               {tab === 'overview' && <ProjectOverview project={project} />}
               {tab === 'git' && <ProjectGit key={`${host.id}/${projectName}`} environment={host.id} project={projectName} />}
-              {tab === 'containers' && <ProjectContainers key={`${host.id}/${projectName}`} environment={host.id} project={project} />}
+              {tab === 'containers' && <ProjectContainers actions={actions} project={project} />}
               {tab === 'files' && <ProjectFiles key={`${host.id}/${projectName}`} environment={host.id} name={projectName} />}
               {tab === 'publish' && canPublish && <ProjectPublication key={projectName} name={projectName} published={publishedUrl === publicProjectUrl(projectName)} onPublished={(url) => {
-                setJustPublished({ name: projectName, url })
+                setJustPublished(url)
                 void queryClient.invalidateQueries({ queryKey: dashboardQuery.queryKey }).then(() =>
                   queryClient.invalidateQueries({ queryKey: dashboardProjectMetadataQuery.queryKey }),
                 )

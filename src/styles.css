@@ -164,6 +164,10 @@
 .project-favicon[hidden] { display: none; }
 .project-site-link { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 1px 5px; border-radius: 4px; color: #29569c; font-size: 11px; font-weight: 650; }
 .project-site-link:hover { background: #e8efff; text-decoration: underline; }
+.project-runtime-status { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 6px; background: #edf2f8; color: #41546c; font-size: 11px; font-weight: 650; white-space: nowrap; }
+.project-runtime-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.project-runtime-status[data-status='online'] { background: #e7f6ec; color: #25643d; }
+.project-runtime-status[data-status='unknown'] { background: #fff8df; color: #744f11; }
 .project-name strong { display: block; color: #243d60; font-weight: 700; }
 .project-name:hover strong { color: var(--accent); text-decoration: underline; }
 .project-description { margin-block: 2px 3px; color: #425572; font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
@@ -266,6 +270,12 @@
 .project-tabs a { display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px 10px; border-bottom: 2px solid transparent; color: #49617e; font-weight: 650; }
 .project-tabs a:hover, .project-tabs a[aria-current='page'] { color: #244eaa; }
 .project-tabs a[aria-current='page'] { border-bottom-color: #3668d3; }
+.project-power-switch { display: inline-flex; align-items: center; gap: 7px; margin: 3px 6px 5px; padding: 4px 8px; border: 1px solid #d5deea; border-radius: 7px; background: #f9fbff; color: #3c5374; font-size: 12px; font-weight: 650; cursor: pointer; }
+.project-power-switch:focus-visible { outline: 2px solid #3972cf; outline-offset: 2px; }
+.project-power-switch:disabled { opacity: .7; cursor: default; }
+.project-power-track { display: inline-flex; align-items: center; width: 28px; height: 16px; padding: 2px; border-radius: 10px; background: #61728a; }
+.project-power-track::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: white; }
+.project-power-switch[aria-checked='true'] .project-power-track { justify-content: flex-end; background: #28834e; }
 .project-info-card, .technology-card, .project-empty { padding: 16px 18px; border: 1px solid var(--line, #e0e6ee); border-radius: 10px; background: white; }
 .project-info-card h2, .technologies-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: #284a78; font-size: 16px; font-weight: 700; }
 .deployment-prompt { display: grid; gap: 12px; }
