@@ -12,15 +12,16 @@ import { ProjectOverview } from '../components/Project/ProjectOverview'
 import { ProjectStack } from '../components/Project/ProjectStack'
 import { DashboardSidebar } from '../components/shared/DashboardSidebar'
 import { GitHubIcon } from '../components/shared/GitHubIcon'
+import { ProjectFavicon } from '../components/shared/ProjectFavicon'
 import { useProjectPage } from '../composables/Project/useProjectPage'
-import { dashboardQuery } from '../queries/dashboard'
+import { dashboardProjectMetadataQuery, dashboardQuery } from '../queries/dashboard'
 import { ProjectNotFoundPage } from './ProjectNotFoundPage'
 import { isManagedPublicProject, publicProjectUrl } from '../utils/Project/publication'
 import { deleteProjectErrors } from '../utils/Project/deleteProject'
 import { isProjectName } from '../utils/shared/projectName'
 
 export function ProjectPage() {
-  const { email, host, project, servers, projectName, tab: requestedTab, section, deleteError } = useProjectPage()
+  const { email, host, project, metadata, servers, projectName, tab: requestedTab, section, deleteError } = useProjectPage()
   const queryClient = useQueryClient()
   const [justPublished, setJustPublished] = useState<{ name: string; url: string }>()
   if (!host || (host.available && !project)) return <ProjectNotFoundPage />
@@ -36,8 +37,12 @@ export function ProjectPage() {
         <div className="dash-content">
           <Link to="/" className="project-back"><ArrowLeft size={16} /> Все проекты</Link>
           <header className="page-heading project-heading">
-            <div>
-              <h1>{projectName}</h1>
+            <div className="project-heading-main">
+              <h1>
+                {metadata?.favicon && <ProjectFavicon src={metadata.favicon} size={32} />}
+                <span>{projectName}</span>
+              </h1>
+              {metadata?.description && <p className="project-heading-description">{metadata.description}</p>}
               <div className="project-context"><span><Server size={15} /> {host.label} · {host.hostname}</span>{project && <code><Folder size={15} /> {project.path}</code>}</div>
             </div>
             <div className="project-controls">
@@ -63,7 +68,9 @@ export function ProjectPage() {
               {tab === 'files' && <ProjectFiles key={`${host.id}/${projectName}`} environment={host.id} name={projectName} />}
               {tab === 'publish' && canPublish && <ProjectPublication key={projectName} name={projectName} published={publishedUrl === publicProjectUrl(projectName)} onPublished={(url) => {
                 setJustPublished({ name: projectName, url })
-                void queryClient.invalidateQueries({ queryKey: dashboardQuery.queryKey })
+                void queryClient.invalidateQueries({ queryKey: dashboardQuery.queryKey }).then(() =>
+                  queryClient.invalidateQueries({ queryKey: dashboardProjectMetadataQuery.queryKey }),
+                )
               }} />}
               {tab === 'stack' && <ProjectStack project={project} section={section} />}
               {tab === 'prompts' && <ProjectPrompts key={`${host.id}/${projectName}`} project={project} environment={host.id} />}

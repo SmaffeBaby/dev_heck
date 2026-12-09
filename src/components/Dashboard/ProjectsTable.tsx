@@ -6,6 +6,7 @@ import type { CertificateCheck, Host, Project } from '../../types/shared/invento
 import type { Sort } from '../../utils/Dashboard/projectList'
 import { projectWebsite } from '../../utils/Dashboard/projectWebsite'
 import { bytes } from '../../utils/shared/formatBytes'
+import { ProjectFavicon } from '../shared/ProjectFavicon'
 
 interface Props {
   groups: { host: Host; projects: Project[] }[]
@@ -49,7 +50,7 @@ export function ProjectsTable({ groups, certificates, canCreate, visibleCount, q
                         <div className="project-links">
                           <Link to="/projects/$environment/$projectName" params={{ environment: host.id, projectName: project.name }} className="project-name">
                             <ChevronRight size={15} aria-hidden="true" />
-                            {metadata?.favicon && <img key={metadata.favicon} className="project-favicon" src={metadata.favicon} alt="" width={16} height={16} decoding="async" loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true }} />}
+                            {metadata?.favicon && <ProjectFavicon src={metadata.favicon} lazy />}
                             <strong>{project.name}</strong>
                           </Link>
                           {website && (

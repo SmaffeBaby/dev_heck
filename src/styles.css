@@ -160,7 +160,7 @@
 .project-links { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
 .project-name { position: relative; display: inline-flex; align-items: center; gap: 6px; padding-block: 1px; border-radius: 4px; overflow-wrap: anywhere; }
 .project-name svg { position: absolute; inset-inline-start: -22px; color: var(--accent); }
-.project-favicon { flex: 0 0 16px; object-fit: contain; }
+.project-favicon { flex: none; object-fit: contain; }
 .project-favicon[hidden] { display: none; }
 .project-site-link { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 1px 5px; border-radius: 4px; color: #29569c; font-size: 11px; font-weight: 650; }
 .project-site-link:hover { background: #e8efff; text-decoration: underline; }
@@ -256,7 +256,9 @@
 .project-back { display: inline-flex; gap: 7px; align-items: center; margin-bottom: 17px; color: #305990; font-weight: 650; }
 .project-back:hover { text-decoration: underline; }
 .project-heading { margin-bottom: 20px; }
-.project-heading h1 { overflow-wrap: anywhere; }
+.project-heading-main { min-width: 0; }
+.project-heading h1 { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.project-heading-description { max-width: 70ch; overflow-wrap: anywhere; }
 .project-context { display: flex; flex-wrap: wrap; gap: 6px 17px; margin-top: 9px; color: var(--muted); }
 .project-context :is(span, code) { display: inline-flex; gap: 6px; align-items: center; overflow-wrap: anywhere; }
 .project-context svg { flex: 0 0 auto; color: #476997; }
