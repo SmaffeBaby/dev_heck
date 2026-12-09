@@ -7,7 +7,7 @@ import { buildDeploymentPrompt, parseDeploymentSsh, type DeploymentTarget } from
 
 export function ProjectPrompts({ project, environment }: { project: Project; environment: Environment }) {
   const { data: access } = useSuspenseQuery(deploymentAccessQuery)
-  const [target, setTarget] = useState<DeploymentTarget>({ host: '', port: '22', user: '', directory: '', url: '' })
+  const [target, setTarget] = useState<DeploymentTarget>({ host: '', port: '22', user: '', directory: '', url: '', localSource: '' })
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'selected'>('idle')
   const text = useRef<HTMLTextAreaElement>(null)
   const prompt = buildDeploymentPrompt(project, environment, access, target)
@@ -33,7 +33,11 @@ export function ProjectPrompts({ project, environment }: { project: Project; env
   return (
     <section className="project-info-card deployment-prompt">
       <h2><FileText size={18} /> Промт развертывания</h2>
-      <p className="dash-muted">Укажи параметры SSH продакшена и скопируй промт в ChatGPT. Если параметры оставить пустыми, ChatGPT запросит их перед развёртыванием.</p>
+      <p className="dash-muted">Укажи параметры продакшена и скопируй промт в ChatGPT. Чтобы заменить стартовую страницу локальным проектом, укажи путь к его папке или архиву.</p>
+      <label className="deployment-prompt-text">
+        <span>Локальный источник (необязательно)</span>
+        <input value={target.localSource ?? ''} onChange={event => change('localSource', event.target.value)} placeholder="/path/to/project или /path/to/project.zip" maxLength={1024} spellCheck={false} autoComplete="off" />
+      </label>
       <fieldset className="deployment-target">
         <legend>Продакшен</legend>
         <div className="deployment-target-fields">
