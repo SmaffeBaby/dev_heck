@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
-import { link, mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
+import { link, mkdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const directory = process.env.GITHUB_APP_STORE ?? '.data/github'
@@ -10,6 +10,17 @@ interface GitHubAppCredentials {
   secret: string
   slug?: string
 }
+
+export interface GitHubAccountRecord {
+  login: string
+  token?: string
+  expiresAt?: number
+  refreshToken?: string
+  refreshExpiresAt?: number
+  retryAt?: number
+}
+
+const accountOperations = new Map<string, Promise<unknown>>()
 
 export function acceptsGitHubOrigin(origin: string) {
   const url = new URL(origin)
@@ -68,6 +79,40 @@ export async function saveGitHubApp(userId: string, origin: string, credentials:
   const path = credentialPath(userId, origin)
   const key = await readGitHubStoreKey()
   await createPrivateFile(path, sealGitHubPayload(key, path, credentials))
+}
+
+export async function withGitHubAccount<T>(
+  userId: string, origin: string, clientId: string,
+  run: (account: GitHubAccountRecord | null | undefined, save: (account: GitHubAccountRecord | null) => Promise<void>) => Promise<T>,
+) {
+  const scope = createHash('sha256').update(JSON.stringify([userId, origin, clientId])).digest('hex')
+  const path = join(directory, `account-${scope}`)
+  const pending = (accountOperations.get(path) ?? Promise.resolve()).catch(() => undefined).then(async () => {
+    let account: GitHubAccountRecord | null | undefined
+    try {
+      const encrypted = await readFile(path, 'utf8')
+      account = openGitHubPayload<{ account: GitHubAccountRecord | null }>(await readGitHubStoreKey(), path, encrypted).account
+    } catch (error) {
+      if (!missing(error)) throw error
+    }
+
+    return run(account, async next => {
+      const encrypted = sealGitHubPayload(await readGitHubStoreKey(), path, { account: next })
+      const temporary = `${path}.${randomBytes(12).toString('hex')}.tmp`
+      await writeFile(temporary, encrypted, { flag: 'wx', mode: 0o600 })
+      try {
+        await rename(temporary, path)
+      } finally {
+        await rm(temporary, { force: true })
+      }
+    })
+  })
+  accountOperations.set(path, pending)
+  try {
+    return await pending
+  } finally {
+    if (accountOperations.get(path) === pending) accountOperations.delete(path)
+  }
 }
 
 export async function githubAppConfiguration(userId: string, origin: string) {

@@ -8,6 +8,11 @@ export const githubConnectionMessages = {
 
 export type GitHubConnectionMessage = keyof typeof githubConnectionMessages
 
+export const githubAccessMessages = {
+  reconnect: 'Доступ к GitHub истёк. Подключите аккаунт заново.',
+  unavailable: 'Не удалось обновить доступ к GitHub. DevCheck попробует снова при следующем обращении.',
+}
+
 export function isGitHubConnectionMessage(value: unknown): value is GitHubConnectionMessage {
   return typeof value === 'string' && Object.hasOwn(githubConnectionMessages, value)
 }

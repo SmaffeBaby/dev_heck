@@ -7,7 +7,7 @@ import type { Environment } from '../../types/shared/inventory'
 import type { GitBranchSelection, GitHubRepository } from '../../types/shared/projectGit'
 
 import { GitHubIcon } from '../shared/GitHubIcon'
-import { githubConnectionMessages } from '../../utils/shared/githubConnection'
+import { githubAccessMessages, githubConnectionMessages } from '../../utils/shared/githubConnection'
 
 const projectRoute = getRouteApi('/projects/$environment/$projectName')
 
@@ -196,8 +196,10 @@ export function ProjectGit({ environment, project }: { environment: Environment;
         {github && <p className="dash-alert" role="status">{githubConnectionMessages[github]}</p>}
         {data && (
           <div className="git-account">
-            {connection?.login && <GitLink href={`https://github.com/${connection.login}`}>Подключён @{connection.login}</GitLink>}
+            {connection?.login && <GitLink href={`https://github.com/${connection.login}`}>Аккаунт GitHub @{connection.login}</GitLink>}
             <Link to="/account">{connection?.login ? 'Настроить подключение в профиле' : 'Подключить GitHub в настройках профиля'}</Link>
+            {(connection?.status === 'reconnect' || connection?.status === 'unavailable') &&
+              <p className="dash-muted" role="status">{githubAccessMessages[connection.status]}</p>}
           </div>
         )}
         {repository && (

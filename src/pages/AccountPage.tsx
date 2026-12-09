@@ -4,7 +4,7 @@ import { ExternalLink, Unlink, UserRound } from 'lucide-react'
 import { DashboardSidebar } from '../components/shared/DashboardSidebar'
 import { GitHubIcon } from '../components/shared/GitHubIcon'
 import { dashboardQuery } from '../queries/dashboard'
-import { githubConnectionMessages } from '../utils/shared/githubConnection'
+import { githubAccessMessages, githubConnectionMessages } from '../utils/shared/githubConnection'
 import { serverNavigation } from '../utils/shared/serverNavigation'
 
 const route = getRouteApi('/account')
@@ -34,7 +34,7 @@ export function AccountPage() {
               <h2><GitHubIcon /> GitHub</h2>
               {message && <p className="dash-alert" role="status">{githubConnectionMessages[message]}</p>}
               {github.login ? (
-                <p className="profile-github-status">Подключён аккаунт{' '}
+                <p className="profile-github-status">Аккаунт GitHub{' '}
                   <a href={`https://github.com/${github.login}`} target="_blank" rel="noopener noreferrer">
                     @{github.login} <ExternalLink size={14} aria-hidden="true" />
                   </a>
@@ -42,15 +42,24 @@ export function AccountPage() {
               ) : (
                 <p className="dash-muted">Подключите GitHub, чтобы просматривать доступные вашему аккаунту ветки, коммиты и запуски Actions.</p>
               )}
+              {(github.status === 'reconnect' || github.status === 'unavailable') &&
+                <p className="dash-muted" role="status">{githubAccessMessages[github.status]}</p>}
               {!github.enabled && !github.canSetUp && <p className="dash-muted">Откройте панель по HTTPS, чтобы подключить GitHub.</p>}
               <div className="profile-github-actions">
-                <form action={github.canSetUp ? "/github/setup" : "/github/account"} method="post">
+                {(!github.login || github.status === 'reconnect') && (
+                  <form action={github.canSetUp ? "/github/setup" : "/github/account"} method="post">
+                    <input type="hidden" name="returnTo" value="account" />
+                    <button type="submit" className="project-primary" name="intent" value="connect" disabled={!github.enabled && !github.canSetUp}>
+                      <GitHubIcon size={16} /> {github.login ? 'Подключить GitHub заново' : 'Подключить GitHub'}
+                    </button>
+                  </form>
+                )}
+                {github.login && <form action="/github/account" method="post">
                   <input type="hidden" name="returnTo" value="account" />
-                  <button type="submit" className={github.login ? 'refresh-button' : 'project-primary'}
-                    name="intent" value={github.login ? 'disconnect' : 'connect'} disabled={!github.enabled && !github.canSetUp}>
-                    {github.login ? <><Unlink size={16} /> Отключить GitHub</> : <><GitHubIcon size={16} /> Подключить GitHub</>}
+                  <button type="submit" className="refresh-button" name="intent" value="disconnect">
+                    <Unlink size={16} /> Отключить GitHub
                   </button>
-                </form>
+                </form>}
                 {github.installationUrl && (
                   <a href={github.installationUrl} target="_blank" rel="noopener noreferrer">
                     Установить приложение GitHub <ExternalLink size={14} aria-hidden="true" />

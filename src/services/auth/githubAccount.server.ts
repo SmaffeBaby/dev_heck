@@ -3,13 +3,13 @@ import { deleteCookie, getCookie, getRequestProtocol, getRequestUrl, setCookie, 
 import type { GitHubConnectionMessage } from '../../utils/shared/githubConnection'
 import { isProjectName } from '../../utils/shared/projectName'
 import { isSameOriginForm, sessionError, sessionRedirect } from '../../utils/shared/sessionForm.server'
-import { acceptsGitHubOrigin, githubAppConfiguration, openGitHubPayload, sealGitHubPayload } from './githubAppStore.server'
+import { acceptsGitHubOrigin, githubAppConfiguration, openGitHubPayload, sealGitHubPayload, withGitHubAccount } from './githubAppStore.server'
+import { exchangeGitHubTokens, readGitHubTokens, refreshGitHubAccount, usableGitHubToken } from './githubTokens.server'
 import { getCurrentUser } from './session'
 
 const accountCookie = 'dev-check-github'
 const pendingCookie = 'dev-check-github-pending'
 const authorizationLifetime = 600
-const accountLifetime = 8 * 60 * 60
 
 interface PendingAuthorization {
   userId: string
@@ -56,15 +56,29 @@ export function clearGitHubCookies() {
 }
 
 export async function getGitHubConnection(userId: string) {
+  const origin = getRequestUrl().origin
   const config = await configuration(userId)
   const slug = config?.slug
   const installationUrl = slug && /^[a-z\d][a-z\d-]*$/i.test(slug)
     ? `https://github.com/apps/${slug}/installations/new` : undefined
+  const stored = config && await withGitHubAccount(userId, origin, config.clientId, async (current, save) => {
+    if (current === undefined) {
+      const legacy = unseal<ConnectedAccount>(accountCookie, config.key, userId)
+      if (!legacy) return null
+      const { login, token, expiresAt } = legacy
+      current = { login, token, expiresAt }
+      await save(current)
+    }
+    return current && refreshGitHubAccount(current, config.clientId, config.secret, save)
+  })
+  const token = usableGitHubToken(stored)
+  const status = !stored ? 'disconnected' : token ? 'connected' : stored.refreshToken ? 'unavailable' : 'reconnect'
   return {
     enabled: config !== null,
     canSetUp: config === null && acceptsGitHubOrigin(getRequestUrl().origin),
     installationUrl,
-    account: config ? unseal<ConnectedAccount>(accountCookie, config.key, userId) : null,
+    status,
+    account: stored && { login: stored.login, token },
   }
 }
 
@@ -90,13 +104,15 @@ export async function handleGitHubAccount(request: Request) {
   const form = await request.formData().catch(() => null)
   const returnPath = form && formReturnPath(form)
   if (!form || !returnPath) return sessionError('Проект не найден.', 404)
+  const config = await configuration(user.id)
+  const origin = getRequestUrl().origin
   if (form.get('intent') === 'disconnect') {
+    if (config) await withGitHubAccount(user.id, origin, config.clientId, (_, save) => save(null))
     clearGitHubCookies()
     return sessionRedirect(returnPath)
   }
   if (form.get('intent') !== 'connect') return sessionError('Неизвестное действие.', 400)
-  const config = await configuration(user.id)
-  if (!config || config.callback.origin !== getRequestUrl().origin) {
+  if (!config || config.callback.origin !== origin) {
     return redirectAfterGitHub(returnPath, 'unconfigured')
   }
 
@@ -115,6 +131,7 @@ export async function handleGitHubAccount(request: Request) {
     code_challenge_method: 'S256',
     allow_signup: 'false',
     prompt: 'select_account',
+    scope: 'offline_access',
   }).toString()
   return sessionRedirect(github.href)
 }
@@ -139,35 +156,24 @@ export async function handleGitHubCallback(request: Request) {
   const code = params.get('code')
   if (!code || code.length > 512) return redirectAfterGitHub(returnPath, 'failed')
   try {
-    const tokenResponse = await fetch('https://github.com/login/oauth/access_token', {
-      method: 'POST',
-      headers: { Accept: 'application/json' },
-      body: new URLSearchParams({
-        client_id: config.clientId,
-        client_secret: config.secret,
-        code,
-        redirect_uri: config.callback.href,
-        code_verifier: pending.verifier,
-      }),
-      redirect: 'error',
-      signal: AbortSignal.timeout(8000),
+    const { ok, body } = await exchangeGitHubTokens({
+      client_id: config.clientId,
+      client_secret: config.secret,
+      code,
+      redirect_uri: config.callback.href,
+      code_verifier: pending.verifier,
     })
-    const body = await tokenResponse.json()
-    const token = body.access_token
-    if (!tokenResponse.ok || typeof token !== 'string' || !/^[!-~]{20,1024}$/.test(token)) {
-      return redirectAfterGitHub(returnPath, 'failed')
-    }
+    const tokens = ok ? readGitHubTokens(body) : null
+    if (!tokens) return redirectAfterGitHub(returnPath, 'failed')
     const profileResponse = await fetch('https://api.github.com/user', {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'dev-check' },
+      headers: { Authorization: `Bearer ${tokens.token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'dev-check' },
       redirect: 'error',
       signal: AbortSignal.timeout(8000),
     })
     const { login } = await profileResponse.json()
     if (!profileResponse.ok || typeof login !== 'string' || !/^[a-z\d][a-z\d-]{0,38}$/i.test(login)) throw new Error()
-    const expiresIn = Number.isSafeInteger(body.expires_in) && body.expires_in > 0
-      ? Math.min(body.expires_in, accountLifetime) : accountLifetime
-    const account = { userId: user.id, login, token, expiresAt: Date.now() + expiresIn * 1000 }
-    setCookie(accountCookie, sealGitHubPayload(config.key, accountCookie, account), { ...cookieOptions('/'), maxAge: expiresIn })
+    await withGitHubAccount(user.id, config.callback.origin, config.clientId, (_, save) => save({ login, ...tokens }))
+    deleteCookie(accountCookie, cookieOptions('/'))
     return sessionRedirect(returnPath)
   } catch {
     return redirectAfterGitHub(returnPath, 'failed')

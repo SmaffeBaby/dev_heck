@@ -50,7 +50,7 @@ export const getProjectGit = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const user = await getCurrentUser()
     if (!user) throw redirect({ to: '/login' })
-    const { enabled, installationUrl, account } = await getGitHubConnection(user.id)
+    const { enabled, installationUrl, status, account } = await getGitHubConnection(user.id)
     const configured = configuredRepositories(`${data.environment}/${data.project}`)
     const discovered = await discoverRepositories(data.environment, data.project)
     const trusted = new Set(configured.flatMap(value => {
@@ -69,7 +69,7 @@ export const getProjectGit = createServerFn({ method: 'GET' })
     const selection = data.selection
     const entries = [...repositories].filter(([slug]) => !selection || selection.repository.toLowerCase() === slug)
     return {
-      connection: { enabled, installationUrl, login: account?.login },
+      connection: { enabled, installationUrl, status, login: account?.login },
       repositories: await Promise.all(entries.map(([slug, repo]) =>
         readGitHubRepository(repo, trusted.has(slug), account?.token, selection?.branch))),
       discoveryUnavailable: discovered === null,
