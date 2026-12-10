@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, Box, Braces, CircleAlert, ExternalLink, FileText, Folder, FolderOpen, LayoutGrid, Server, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Braces, CircleAlert, ExternalLink, FileText, Folder, FolderOpen, LayoutGrid, Server, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { DeleteProjectDialog } from '../components/Project/DeleteProjectDialog'
 import { ProjectContainers } from '../components/Project/ProjectContainers'
@@ -12,6 +12,7 @@ import { ProjectPrompts } from '../components/Project/ProjectPrompts'
 import { ProjectOverview } from '../components/Project/ProjectOverview'
 import { ProjectStack } from '../components/Project/ProjectStack'
 import { DashboardSidebar } from '../components/shared/DashboardSidebar'
+import { DockerIcon } from '../components/shared/DockerIcon'
 import { GitHubIcon } from '../components/shared/GitHubIcon'
 import { ProjectFavicon } from '../components/shared/ProjectFavicon'
 import { useContainerActions } from '../composables/Project/useContainerActions'
@@ -68,7 +69,7 @@ function ProjectPageContent({ email, host, project, metadata, servers, projectNa
               <nav className="project-tabs" aria-label="Разделы проекта">
                 <Link from="/projects/$environment/$projectName" to="." search={{}} activeOptions={{ exact: true }} aria-current={tab === 'overview' ? 'page' : undefined}><LayoutGrid size={17} /> Обзор</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'git' }} activeOptions={{ exact: true }} aria-current={tab === 'git' ? 'page' : undefined}><GitHubIcon size={17} /> Git-проекта</Link>
-                <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'containers' }} activeOptions={{ exact: true }} aria-current={tab === 'containers' ? 'page' : undefined}><Box size={17} /> Контейнеры</Link>
+                <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'containers' }} activeOptions={{ exact: true }} aria-current={tab === 'containers' ? 'page' : undefined}><DockerIcon size={17} /> Контейнеры</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'files' }} activeOptions={{ exact: true }} aria-current={tab === 'files' ? 'page' : undefined}><FolderOpen size={17} /> Файлы проекта</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'stack', section }} activeOptions={{ exact: true }} aria-current={tab === 'stack' ? 'page' : undefined}><Braces size={17} /> Стек</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'prompts' }} activeOptions={{ exact: true }} aria-current={tab === 'prompts' ? 'page' : undefined}><FileText size={17} /> Промты</Link>
@@ -81,7 +82,7 @@ function ProjectPageContent({ email, host, project, metadata, servers, projectNa
                   <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'containers' }}>К контейнерам</Link>
                 </p>
               )}
-              {tab === 'overview' && <ProjectOverview project={project} />}
+              {tab === 'overview' && <ProjectOverview project={project} environment={host.id} />}
               {tab === 'git' && <ProjectGit key={`${host.id}/${projectName}`} environment={host.id} project={projectName} />}
               {tab === 'containers' && <ProjectContainers actions={actions} project={project} />}
               {tab === 'files' && <ProjectFiles key={`${host.id}/${projectName}`} environment={host.id} name={projectName} />}

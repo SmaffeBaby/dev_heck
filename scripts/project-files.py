@@ -161,7 +161,7 @@ def main():
     release = dev_check_release(environment, name)
     protected = environment == 'crm' or release is not None
     parts = [segment(part, protected) for part in path.split('/')] if path else []
-    if action not in {'list', 'read', 'save'} or (action != 'list' and not parts):
+    if action not in {'list', 'read', 'save', 'architecture'} or (action in {'read', 'save'} and not parts):
         raise FileError(4)
     if release is not None and action == 'save':
         raise FileError(5)
@@ -170,7 +170,9 @@ def main():
         project_mount = mount_id(directory)
         for part in parts if action == 'list' else parts[:-1]:
             directory = child_directory(stack, directory, part, project_mount)
-        if action == 'list':
+        if action == 'architecture':
+            result = project_architecture(directory, project_mount)
+        elif action == 'list':
             result = list_directory(directory, protected)
         elif action == 'read':
             content, revision, original = read_text(directory, parts[-1], project_mount)

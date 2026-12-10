@@ -1,7 +1,9 @@
 import { queryOptions } from '@tanstack/react-query'
 import { redirect } from '@tanstack/react-router'
 import { getDeploymentAccess } from '../services/projects/deploymentAccess'
+import { getProjectArchitecture } from '../services/projects/projectArchitecture'
 import { getProjectGit } from '../services/projects/projectGit'
+import type { Environment } from '../types/shared/inventory'
 import type { GitBranchSelection } from '../types/shared/projectGit'
 import type { ProjectContainer } from '../types/shared/containerActions'
 
@@ -27,4 +29,11 @@ export const projectGitQuery = (environment: string, project: string, selection?
   queryKey: ['project-git', environment, project, selection],
   queryFn: ({ signal }) => getProjectGit({ data: { environment, project, selection }, signal }),
   staleTime: 5 * 60_000,
+})
+
+export const projectArchitectureQuery = (environment: Environment, project: string, path: string) => queryOptions({
+  queryKey: ['project-architecture', environment, project, path],
+  queryFn: ({ signal }) => getProjectArchitecture({ data: { environment, project }, signal }),
+  staleTime: 60_000,
+  retry: false,
 })

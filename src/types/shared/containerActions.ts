@@ -1,3 +1,5 @@
+import type { Service } from './inventory'
+
 export type ContainerAction = 'start' | 'stop' | 'rebuild'
 export type ContainerScope = 'all' | 'selected'
 
@@ -10,6 +12,10 @@ export interface ProjectContainer extends ContainerTarget {
   image: string
   state: string
   rebuildable: boolean
+  ports?: Service['ports']
+  startedAt?: string | null
+  composeProject?: string | null
+  cpuPercent?: number | null
 }
 
 export type ContainerProgressEvent =

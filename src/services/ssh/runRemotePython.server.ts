@@ -20,7 +20,8 @@ export async function runRemotePython(
   const files = file === 'server-inventory.py'
     ? ['machine-metrics.py', 'storage-inventory.py', 'project-containers.py', file]
     : file === 'dev-projects.py' ? ['project-containers.py', 'project-scaffold.py', file]
-      : file === 'project-files.py' ? ['project-containers.py', file]
+      : file === 'project-files.py' && args[2] === 'architecture' ? ['project-containers.py', 'project-dom.py', 'project-architecture.py', file]
+        : file === 'project-files.py' ? ['project-containers.py', file]
         : file === 'publish-public-project.py' ? ['project-scaffold.py', 'public-site-container.py', file]
           : file === 'container-actions.py' ? ['project-containers.py', 'public-site-container.py', file] : [file]
   const sources = await Promise.all(files.map(name => readFile(`scripts/${name}`, 'utf8')))

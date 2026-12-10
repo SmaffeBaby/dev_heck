@@ -1,8 +1,10 @@
-import { Box, FolderOpen, HardDrive, MemoryStick } from 'lucide-react'
-import type { Project } from '../../types/shared/inventory'
+import { FolderOpen, HardDrive, MemoryStick } from 'lucide-react'
+import type { Environment, Project } from '../../types/shared/inventory'
 import { bytes } from '../../utils/shared/formatBytes'
+import { DockerIcon } from '../shared/DockerIcon'
+import { ProjectArchitecturePanel } from './ProjectArchitecturePanel'
 
-export function ProjectOverview({ project }: { project: Project }) {
+export function ProjectOverview({ project, environment }: { project: Project; environment: Environment }) {
   return (
     <>
       <section className="summary-grid" aria-label="Ресурсы проекта">
@@ -15,7 +17,7 @@ export function ProjectOverview({ project }: { project: Project }) {
           <div className="summary-number">{project.memoryPartial ? '≥ ' : ''}{bytes(project.memoryBytes)}</div>
         </div>
         <div className="summary-card">
-          <div className="summary-label"><Box size={18} /> Запущенные контейнеры</div>
+          <div className="summary-label"><DockerIcon /> Запущенные контейнеры</div>
           <div className="summary-number">{project.memoryBytes === null && !project.services.length ? '—' : project.services.length}</div>
         </div>
       </section>
@@ -32,6 +34,7 @@ export function ProjectOverview({ project }: { project: Project }) {
           </ul>
         ) : <p className="dash-muted">Отдельные манифесты компонентов не найдены.</p>}
       </section>
+      <ProjectArchitecturePanel project={project} environment={environment} />
     </>
   )
 }

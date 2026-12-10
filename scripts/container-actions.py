@@ -80,7 +80,7 @@ def project_containers(roots, password, environment, read_only=False):
         rows = [json.loads(line) for line in listing.stdout.splitlines()]
         if not rows:
             return {}, used_password
-        inspected = docker(['inspect', '--type', 'container', '--format', CONTAINER_METADATA_FORMAT,
+        inspected = docker(['inspect', '--type', 'container', '--format', CONTAINER_METADATA_FORMAT + '\t{{json .State.StartedAt}}',
                             *(row['ID'] for row in rows)], used_password)
         if inspected.returncode:
             continue
@@ -96,9 +96,27 @@ def project_containers(roots, password, environment, read_only=False):
                 'id': row['ID'], 'name': row['Names'], 'image': row['Image'], 'state': row['State'],
                 'rebuildable': compose is not None or page is not None,
                 'compose': compose, 'page': page, 'ports': entry['ports'],
+                'composeProject': entry['labels'].get(COMPOSE_LABEL + 'project') or None,
+                'startedAt': entry['startedAt'],
             }
         return containers, used_password
     raise RuntimeError('Список контейнеров изменился. Обновите список и повторите действие.')
+
+
+def container_cpu(containers, password):
+    running = [item['name'] for item in containers.values() if item['state'] == 'running']
+    if not running:
+        return {}
+    try:
+        stats = docker(['stats', '--no-stream', '--format', '{{.Name}}\t{{.CPUPerc}}', *running], password, timeout=6)
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    samples = {}
+    for line in stats.stdout.splitlines():
+        name, _, percent = line.partition('\t')
+        if re.fullmatch(r'[0-9]+(?:\.[0-9]+)?%', percent):
+            samples[name] = float(percent[:-1])
+    return samples
 
 
 def change_container(container, action, password):
@@ -310,9 +328,11 @@ def main():
     roots = project_roots(path)
     try:
         if action == 'list' and not options:
-            containers, _ = project_containers(roots, password, environment, read_only=release is not None)
-            public_fields = ('id', 'name', 'image', 'state', 'rebuildable')
-            print(json.dumps([{key: item[key] for key in public_fields} for item in containers.values()]), flush=True)
+            containers, used_password = project_containers(roots, password, environment, read_only=release is not None)
+            cpu = container_cpu(containers, used_password)
+            public_fields = ('id', 'name', 'image', 'state', 'rebuildable', 'ports', 'composeProject', 'startedAt')
+            print(json.dumps([{**{key: item[key] for key in public_fields}, 'cpuPercent': cpu.get(item['name'])}
+                              for item in containers.values()]), flush=True)
             return 0
         if action in ('start', 'stop', 'rebuild') and options:
             scope, *selected = options

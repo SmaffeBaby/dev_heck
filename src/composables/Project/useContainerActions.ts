@@ -97,10 +97,10 @@ export function useContainerActions(environment: Environment, projectName: strin
     })
   }
 
-  async function execute(action: ContainerAction, scope: ContainerScope) {
+  async function execute(action: ContainerAction, scope: ContainerScope, targets: ReadonlySet<string> = selected) {
     if (running.current || !containers) return
     const ids = scope === 'all' ? [] : containers
-      .filter(item => selected.has(item.id) && (action === 'rebuild' || canChangeContainer(action, item)))
+      .filter(item => targets.has(item.id) && (action === 'rebuild' || canChangeContainer(action, item)))
       .map(item => item.id)
     if (scope === 'selected' && !ids.length) return
 
@@ -142,6 +142,14 @@ export function useContainerActions(environment: Environment, projectName: strin
     refreshing: isFetching,
     listError: isError ? (containers ? 'Не удалось обновить список контейнеров.' : 'Не удалось получить список контейнеров.') : undefined,
     refresh: refetch,
-    toggleAll: () => setSelected(selected.size === containers?.length ? new Set() : new Set(containers?.map(item => item.id))),
+    toggleAll: (ids: readonly string[]) => setSelected(previous => {
+      const next = new Set(previous)
+      const allSelected = ids.every(id => previous.has(id))
+      for (const id of ids) {
+        if (allSelected) next.delete(id)
+        else next.add(id)
+      }
+      return next
+    }),
   }
 }
