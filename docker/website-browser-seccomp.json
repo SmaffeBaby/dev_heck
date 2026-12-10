@@ -697,12 +697,8 @@
 			],
 			"action": "SCMP_ACT_ALLOW",
 			"args": [],
-			"comment": "",
-			"includes": {
-				"caps": [
-					"CAP_SYS_CHROOT"
-				]
-			},
+			"comment": "Allow Chromium's sandbox to chroot with CAP_SYS_CHROOT in its own user namespace; the container starts with all capabilities dropped.",
+			"includes": {},
 			"excludes": {}
 		},
 		{
