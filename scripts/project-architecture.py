@@ -1,3 +1,4 @@
+import posixpath
 import re
 
 
@@ -43,7 +44,7 @@ ARCHITECTURE_BRANCHES = {'src', 'app', 'apps', 'packages', 'frontend', 'client',
                         'routes', 'services', 'queries', 'components', 'pages', 'source', 'stack', 'proxy', 'db'}
 ARCHITECTURE_IGNORED = {'node_modules', 'vendor', 'dist', 'build', 'data', 'volumes', 'target', 'venv', 'backups', '__pycache__'}
 COMPOSE_CONFIG = re.compile(r'(?:docker-)?compose(?:[.-][\w.-]+)?\.ya?ml', re.ASCII)
-PROXY_CONFIG = re.compile(r'(?:[\w.-]*Caddyfile|nginx\.conf|[\w.-]+\.conf)', re.ASCII | re.IGNORECASE)
+PROXY_CONFIG = re.compile(r'(?:[\w.-]*Caddyfile|[\w.-]+\.conf|[\w.-]+\.cfg)', re.ASCII | re.IGNORECASE)
 SERVICE_KEY = r'[a-zA-Z0-9][a-zA-Z0-9_.-]*'
 SOURCE_FILE = re.compile(r'[^.].*\.(?:[jt]sx?|vue|svelte)$')
 API_REQUEST = re.compile(r'''\b(?:fetch|\$fetch|axios\.(?:get|post|put|patch|delete))\s*\(\s*['"`]/api(?:/|['"`])''')
@@ -55,7 +56,7 @@ def mapping_blocks(lines):
     if not lines:
         return
     indent = min(len(line) - len(line.lstrip(' ')) for line in lines)
-    entries = [(index, re.match(rf'^ {{{indent}}}({SERVICE_KEY}):(?: +|$)(.*)', line))
+    entries = [(index, re.match(rf'^ {{{indent}}}({SERVICE_KEY}|<<):(?: +|$)(.*)', line))
                for index, line in enumerate(lines)
                if len(line) - len(line.lstrip(' ')) == indent and not line.lstrip().startswith('- ')]
     for entry, (index, match) in enumerate(entries):
@@ -64,58 +65,126 @@ def mapping_blocks(lines):
             yield match[1], match[2].partition(' #')[0].strip(), lines[index + 1:end]
 
 
+def list_scalars(value, body):
+    if value.startswith('[') and value.endswith(']'):
+        items = value[1:-1].split(',')
+    elif not value:
+        items = re.findall(r'(?m)^ +-[ \t]+(.*)$', '\n'.join(body))
+    else:
+        items = []
+    return [item.partition(' #')[0].strip().strip('"\047') for item in items]
+
+
+def relative_config(value, manifest):
+    if not re.fullmatch(r'[\w./-]{1,160}', value) or value.startswith('/'):
+        return None
+    path = posixpath.normpath(posixpath.join(posixpath.dirname(manifest), value))
+    return None if path == '..' or path.startswith('../') else path
+
+
 def compose_architecture(content, source):
-    services = set()
+    definitions = {}
     dependencies = []
-    for key, value, body in mapping_blocks(content.splitlines()):
+    blocks = list(mapping_blocks(content.splitlines()))
+    anchors = {value[1:]: {key: item for key, item, _ in mapping_blocks(body)}
+               for _, value, body in blocks if re.fullmatch(r'&[\w.-]+', value)}
+    for key, value, body in blocks:
         if key != 'services' or (value and not value.startswith(('#', '&'))):
             continue
         for service, _, fields in mapping_blocks(body):
-            services.add(service)
+            definition = {'source': source, 'ports': [], 'exposedPorts': [], 'networks': [], 'profiles': [], 'mounts': []}
+            definitions[service] = definition
             for field, value, items in mapping_blocks(fields):
-                if field != 'depends_on':
-                    continue
-                if value.startswith('[') and value.endswith(']'):
-                    targets = [target.strip().strip("'\042") for target in value[1:-1].split(',')]
-                elif not value or value.startswith('#'):
-                    targets = [key for key, _, _ in mapping_blocks(items)]
-                    targets += re.findall(rf"(?m)^ +-[ \t]+['\042]?({SERVICE_KEY})['\042]?(?:\s*#.*)?\s*$", '\n'.join(items))
-                else:
-                    continue
-                dependencies.extend((service, target) for target in targets)
-    return services, [
-        {'from': service, 'to': target, 'kind': 'dependency', 'source': source}
-        for service, target in dict.fromkeys(dependencies) if target in services and service != target
-    ]
+                scalar = value.strip('"\047')
+                if field == 'depends_on':
+                    targets = [(target, None) for target in list_scalars(value, items) if re.fullmatch(SERVICE_KEY, target)]
+                    for target, _, options in mapping_blocks(items):
+                        condition = next((option for key, option, _ in mapping_blocks(options) if key == 'condition'), None)
+                        targets.append((target, condition if condition in {'service_started', 'service_healthy',
+                                                                          'service_completed_successfully'} else None))
+                    dependencies.extend((service, target, condition) for target, condition in targets)
+                elif field == 'image' and re.fullmatch(r'[\w./:@-]{1,160}', scalar):
+                    definition['image'] = scalar
+                elif field == 'build':
+                    options = {key: item.strip('"\047') for key, item, _ in mapping_blocks(items)}
+                    inherited = anchors.get(options.get('<<', '').removeprefix('*'), {})
+                    context = relative_config(options.get('context', inherited.get('context', scalar or '.')), source)
+                    target = options.get('target', '')
+                    dockerfile = relative_config(options.get('dockerfile', 'Dockerfile'),
+                                                 posixpath.join(context, '_')) if context else None
+                    if context:
+                        definition['buildContext'] = context
+                    if re.fullmatch(SERVICE_KEY, target):
+                        definition['buildTarget'] = target
+                    if dockerfile:
+                        definition['dockerfile'] = dockerfile
+                elif field in {'ports', 'expose'}:
+                    ports = [match[1] for port in list_scalars(value, items)
+                             if (match := re.fullmatch(r'(?:[0-9.]+:)?((?:[0-9]{1,5}:)?[0-9]{1,5}(?:/(?:tcp|udp))?)', port))]
+                    port_field = 'ports' if field == 'ports' else 'exposedPorts'
+                    definition[port_field] = list(dict.fromkeys(ports))[:12]
+                elif field in {'networks', 'profiles'}:
+                    names = list_scalars(value, items)
+                    if field == 'networks':
+                        names.extend(key for key, _, _ in mapping_blocks(items))
+                    definition[field] = sorted({name for name in names if re.fullmatch(SERVICE_KEY, name)})[:10]
+                elif field == 'volumes':
+                    for mount in list_scalars(value, items):
+                        local = mount.split(':', 1)[0]
+                        if local.startswith(('./', '../')) and (path := relative_config(local, source)):
+                            definition['mounts'].append(path)
+    return definitions, dependencies
 
 
-def proxy_architecture(content, source, services):
+def dockerfile_proxy_configs(content):
+    stage = None
+    mappings = {}
+    for line in content.splitlines():
+        match = re.match(r'^\s*FROM\s+.+?\s+AS\s+([\w.-]+)\s*$', line, re.I)
+        if match:
+            stage = match[1]
+        elif re.match(r'^\s*FROM\b', line, re.I):
+            stage = None
+        elif stage and (match := re.match(r'^\s*COPY\s+([\w./-]+)\s+\S+\s*$', line, re.I)):
+            mappings.setdefault(stage, set()).add(match[1])
+    return mappings
+
+def proxy_architecture(content, source, services, owners):
     content = re.sub(r'(?m)^\s*#.*$', '', content)
     caddy = source.lower().endswith('caddyfile')
-    origin = 'Caddy' if caddy else 'Nginx'
-    if not caddy and re.search(r'(?m)^\s*root\s+\S+\s*;', content):
+    haproxy = source.lower().endswith('.cfg')
+    origin = 'Caddy' if caddy else 'HAProxy' if haproxy else 'Nginx'
+    if origin == 'Nginx' and re.search(r'(?m)^\s*root\s+\S+\s*;', content):
         origin = 'Frontend (Nginx)'
     variables = dict(re.findall(r'(?m)^\s*set\s+(\$\w+)\s+(https?://[^\s;]+)\s*;', content))
     if caddy:
         groups = re.findall(r'(?m)^\s*reverse_proxy\s+([^\n{]+)', content)
         upstreams = [upstream for group in groups for upstream in group.split() if not upstream.startswith('@')]
+    elif haproxy:
+        upstreams = re.findall(r'(?m)^\s*server\s+\S+\s+(\S+)', content)
     else:
         upstreams = re.findall(r'(?m)^\s*proxy_pass\s+(\S+?)\s*;', content)
     targets = set()
     for upstream in upstreams:
-        address = variables.get(upstream, upstream).removeprefix('http://').removeprefix('https://')
+        value = variables.get(upstream, upstream)
+        protocol = 'TCP' if haproxy else 'HTTPS' if value.startswith('https://') else 'HTTP'
+        address = value.removeprefix('http://').removeprefix('https://')
         # Limit the graph to named upstreams. URLs, credentials and substitutions stay on the host.
-        match = re.fullmatch(rf'({SERVICE_KEY})(?::[0-9]+)?(?:/[^\s]*)?', address)
-        if match and (match[1] in services or (':' in address and '.' not in match[1] and not match[1].isdigit())):
-            targets.add(match[1])
-    return [{'from': origin, 'to': target, 'kind': 'proxy', 'source': source} for target in sorted(targets)]
+        match = re.fullmatch(rf'({SERVICE_KEY})(?::([0-9]{{1,5}}))?(?:/[^\s]*)?', address)
+        if match and (match[1] in services or (match[2] and
+                     (match[1].endswith('.internal') or ('.' not in match[1] and not match[1].isdigit())))):
+            targets.add((match[1], protocol, match[2] or ''))
+    origins = sorted(owners.get(source, ())) or [origin]
+    return [{'from': origin, 'to': target, 'kind': 'proxy', 'source': source,
+             'detail': f'{protocol} · {port}' if port else protocol}
+            for origin in origins for target, protocol, port in sorted(targets) if origin != target]
 
 
 def project_architecture(root, project_mount, project_name):
     folders, configs, connections = [], {}, []
     dom_documents, dom_entrypoints = [], []
-    dom_manifests, dom_shells = {}, {}
-    code_sources = {}
+    dom_manifests, dom_shells, dockerfiles = {}, {}, {}
+    code_sources = {'api': [], 'serverFunction': []}
     scanned_directories = 0
     scanned_sources = 0
     static_site = False
@@ -182,9 +251,15 @@ def project_architecture(root, project_mount, project_name):
                 dom_entrypoints.append(path)
             elif not prefix and name in DOM_ROOT_FILES:
                 dom_entrypoints.append(path)
+            elif name == 'Dockerfile' and len(dockerfiles) < 12:
+                try:
+                    content, _, _ = read_text(directory, name, project_mount)
+                    dockerfiles[path] = dockerfile_proxy_configs(content)
+                except (OSError, FileError):
+                    partial = True
             elif COMPOSE_CONFIG.fullmatch(name) or (PROXY_CONFIG.fullmatch(name)
                                                    and (name.lower().endswith('caddyfile') or 'nginx' in path.lower()
-                                                        or 'proxy' in parts)):
+                                                        or 'proxy' in parts or ('docker' in parts and name.endswith('.cfg')))):
                 if len(configs) >= 16:
                     partial = True
                     continue
@@ -203,9 +278,9 @@ def project_architecture(root, project_mount, project_name):
                     partial = True
                     continue
                 if API_REQUEST.search(content):
-                    code_sources.setdefault('api', path)
+                    code_sources['api'].append(path)
                 if '@tanstack/react-start' in content and re.search(r'\bcreateServerFn\s*\(', content):
-                    code_sources.setdefault('serverFunction', path)
+                    code_sources['serverFunction'].append(path)
                 if name in DOM_ROOT_FILES:
                     dom_entrypoints.append(path)
                 shell = dom_shell(path, content)
@@ -213,18 +288,36 @@ def project_architecture(root, project_mount, project_name):
                     dom_shells[path] = shell
 
     scan(root)
-    services = set()
+    service_details = {}
+    dependencies = []
+    owners = {}
     for path, content in configs.items():
-        if COMPOSE_CONFIG.fullmatch(path.rsplit('/', 1)[-1]):
-            declared, links = compose_architecture(content, path)
-            services.update(declared)
-            connections.extend(links)
+        if not COMPOSE_CONFIG.fullmatch(path.rsplit('/', 1)[-1]):
+            continue
+        definitions, links = compose_architecture(content, path)
+        dependencies.extend((source, target, condition, path) for source, target, condition in links)
+        for service, definition in definitions.items():
+            mounts = definition.pop('mounts')
+            build_stage = dockerfiles.get(definition.get('dockerfile'), {}).get(definition.get('buildTarget'), set())
+            copied = {relative_config(path, posixpath.join(definition['buildContext'], '_')) for path in build_stage}
+            for config in set(mounts) | copied:
+                if config in configs:
+                    owners.setdefault(config, set()).add(service)
+            service_details.setdefault(service, []).append(definition)
+    services = set(service_details)
+    conditions = {'service_started': 'Запущен', 'service_healthy': 'Прошла проверка здоровья',
+                  'service_completed_successfully': 'Завершился успешно'}
+    for service, target, condition, path in dict.fromkeys(dependencies):
+        if target in services and service != target:
+            connections.append({'from': service, 'to': target, 'kind': 'dependency', 'source': path,
+                                **({'detail': conditions[condition]} if condition else {})})
     for path, content in configs.items():
         if PROXY_CONFIG.fullmatch(path.rsplit('/', 1)[-1]):
-            connections.extend(proxy_architecture(content, path, services))
-    for kind, source in code_sources.items():
+            connections.extend(proxy_architecture(content, path, services, owners))
+    for kind, sources in code_sources.items():
         target = '/api' if kind == 'api' else 'Серверные функции'
-        connections.append({'from': 'Код приложения', 'to': target, 'kind': kind, 'source': source})
+        connections.extend({'from': 'Код приложения', 'to': target, 'kind': kind, 'source': source}
+                           for source in sources[:8])
     dom_entries = framework_dom(dom_manifests, dom_entrypoints, dom_shells) + dom_documents
     if starter_page and (services or any(entry['path'] != 'index.html' for entry in dom_entries)):
         dom_entries = [entry for entry in dom_entries if entry['path'] != 'index.html']
@@ -233,4 +326,5 @@ def project_architecture(root, project_mount, project_name):
         connections.append({'from': 'Браузер', 'to': 'index.html', 'kind': 'static', 'source': 'index.html'})
     connections.sort(key=lambda link: (link['kind'] == 'dependency', not link['from'].startswith('Frontend')))
     return {'folders': folders, 'services': sorted(services)[:60], 'connections': connections[:60],
-            'partial': partial or len(services) > 60 or len(connections) > 60, 'dom': dom_entries[:8]}
+            'partial': partial or len(services) > 60 or len(connections) > 60, 'dom': dom_entries[:8],
+            'serviceDetails': {service: service_details[service][:6] for service in sorted(services)[:60]}}

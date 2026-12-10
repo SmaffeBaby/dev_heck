@@ -776,3 +776,17 @@
 .container-command-block pre { margin-top: 5px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #dfe7f3; border-radius: 7px; background: #f3f7ff; font-size: 12px; }
 .container-command-block p, .container-command-feedback { margin-top: 4px; font-size: 12px; }
 .container-command-feedback { min-height: 1em; color: #284a78; }
+
+.architecture-node code { display: block; margin-top: 3px; overflow: hidden; color: #335b90; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.architecture-definitions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 7px; margin-top: 8px; }
+.architecture-definition { padding: 8px; border: 1px solid #dfe7f3; border-radius: 6px; background: #f9fbff; }
+.architecture-definition h4 { margin: 0 0 5px; font-size: 12px; }
+.architecture-definition dl { display: grid; gap: 3px; }
+.architecture-definition dl div { display: grid; grid-template-columns: minmax(100px, 1fr) 2fr; gap: 7px; }
+.architecture-definition dt { color: #4b6383; font-size: 11px; }
+.architecture-definition dd { margin: 0; overflow-wrap: anywhere; }
+.architecture-edge-direction { display: inline-flex; align-items: center; gap: 3px; color: #506786; font-size: 11px; }
+.architecture-edge-node { color: #2559a9; font-weight: 700; text-decoration: underline; cursor: pointer; overflow-wrap: anywhere; }
+.architecture-edge-evidence { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 4px; }
+.architecture-edge-evidence > span { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 5px; max-width: 100%; padding: 2px 6px; border-radius: 4px; background: #fff; }
+.architecture-edge-evidence b { color: #36567a; font-size: 11px; }

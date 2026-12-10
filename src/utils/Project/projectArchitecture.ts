@@ -2,22 +2,47 @@ import type { ProjectArchitecture } from '../../types/shared/projectArchitecture
 
 type Connection = ProjectArchitecture['connections'][number]
 export type ArchitectureMode = 'services' | 'folders'
-export type ArchitectureEdge = Omit<Connection, 'kind'> & { kind: Connection['kind'] | 'folder' }
-type Node = { label: string; caption: string; type: 'service' | 'folder' | 'application' }
+export type ArchitectureEdge = Pick<Connection, 'from' | 'to'> & {
+  kind: Connection['kind'] | 'folder'
+  evidence: Array<Pick<Connection, 'source' | 'detail'>>
+}
+type Node = { label: string; caption: string; ports?: string; type: 'service' | 'folder' | 'application' }
 
 export const architectureEdgeLabels: Record<ArchitectureEdge['kind'], string> = {
   api: 'Запрос к API',
   serverFunction: 'Серверные функции TanStack Start',
-  proxy: 'HTTP-проксирование',
+  proxy: 'Проксирование',
   dependency: 'Зависимость запуска',
   static: 'Загрузка страницы',
   folder: 'Вложенная папка',
 }
 
-export const architectureNodeSize = { width: 194, height: 66 }
+export const architectureNodeSize = { width: 212, height: 76 }
 const columnGap = 76
 const rowGap = 32
 const padding = 36
+
+export function architectureDefinitions(data: ProjectArchitecture, name: string) {
+  const definitions = data.serviceDetails?.[name]
+  return Array.isArray(definitions) ? definitions : []
+}
+
+function serviceCaption(name: string, definitions: NonNullable<ProjectArchitecture['serviceDetails']>[string]) {
+  const image = definitions.map(definition => definition.image).filter(Boolean).join(' ')
+  const role = name.toLowerCase()
+  if (/(?:^|[_.-])(?:frontend|web|client)(?:$|[_.-])/.test(role)) return 'Веб-интерфейс'
+  if (/(?:^|[_.-])(?:backend|server)(?:$|[_.-])/.test(role)) return 'Сервер приложения'
+  if (role === 'app') return 'Приложение'
+  if (/postgres-meta/.test(image)) return 'Метаданные PostgreSQL'
+  if (/postgres|mysql|mariadb|mongo/.test(image) || /^(db|database)$/.test(role)) return 'База данных'
+  if (/redis|valkey/.test(image)) return 'Кеш и хранилище'
+  if (/rabbitmq|kafka|nats/.test(image)) return 'Брокер сообщений'
+  if (/caddy|haproxy|nginx|envoy|(?:\/|^)kong:/.test(image) || /(?:gateway|proxy|^tls$)/.test(role)) return 'Прокси и маршрутизация'
+  if (/gotrue/.test(image)) return 'Аутентификация'
+  if (/supabase\/studio/.test(image)) return 'Консоль Supabase'
+  if (definitions.some(definition => definition.profiles.includes('development'))) return 'Режим разработки'
+  return 'Docker Compose'
+}
 
 export function layoutProjectArchitecture(data: ProjectArchitecture, mode: ArchitectureMode) {
   const edges: ArchitectureEdge[] = []
@@ -27,13 +52,29 @@ export function layoutProjectArchitecture(data: ProjectArchitecture, mode: Archi
     for (const { path, description } of data.folders) {
       nodes.set(path, { label: path.split('/').at(-1) ?? path, caption: description ?? path, type: 'folder' })
       const parent = path.substring(0, path.lastIndexOf('/'))
-      if (paths.has(parent)) edges.push({ from: parent, to: path, kind: 'folder', source: path })
+      if (paths.has(parent)) edges.push({ from: parent, to: path, kind: 'folder', evidence: [{ source: path }] })
     }
   } else {
-    edges.push(...data.connections)
+    const groups = new Map<string, ArchitectureEdge>()
+    for (const { from, to, kind, source, detail } of data.connections) {
+      const key = JSON.stringify([from, to, kind])
+      const edge = groups.get(key) ?? { from, to, kind, evidence: [] }
+      if (!edge.evidence.some(item => item.source === source && item.detail === detail)) edge.evidence.push({ source, detail })
+      groups.set(key, edge)
+    }
+    edges.push(...groups.values())
     const services = new Set(data.services)
     for (const name of new Set([...edges.flatMap(edge => [edge.from, edge.to]), ...services])) {
-      nodes.set(name, { label: name, caption: services.has(name) ? 'Docker Compose' : '', type: services.has(name) ? 'service' : 'application' })
+      const definitions = architectureDefinitions(data, name)
+      const ports = [...new Set(definitions.flatMap(definition => definition.ports))]
+      const service = services.has(name)
+      nodes.set(name, {
+        label: name,
+        caption: service ? serviceCaption(name, definitions)
+          : edges.some(edge => edge.from === name && edge.kind === 'proxy') ? 'Обратный прокси' : '',
+        type: service ? 'service' : 'application',
+        ports: ports.length > 2 ? ports.slice(0, 2).join(', ') + ` +${ports.length - 2}` : ports.join(', '),
+      })
     }
   }
 

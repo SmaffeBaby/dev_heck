@@ -1,9 +1,10 @@
-import { Box, ChevronDown, Folder, Maximize, Minus, Plus, Search, Workflow, X } from 'lucide-react'
+import { Box, ChevronDown, Filter, Folder, Maximize, Minus, Plus, Search, Workflow, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import type { ProjectArchitecture } from '../../types/shared/projectArchitecture'
-import { architectureEdgeLabels, architectureEdgePath, architectureNodeSize, layoutProjectArchitecture } from '../../utils/Project/projectArchitecture'
+import { architectureDefinitions, architectureEdgePath, architectureNodeSize, layoutProjectArchitecture } from '../../utils/Project/projectArchitecture'
 import type { ArchitectureMode } from '../../utils/Project/projectArchitecture'
+import { ProjectArchitectureDetails } from './ProjectArchitectureDetails'
 
 const minZoom = 0.18
 const maxZoom = 1.65
@@ -26,16 +27,19 @@ export function ProjectArchitectureCanvas({ data, mode, onModeChange }: {
   const [search, setSearch] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<string>()
+  const [edgeFilter, setEdgeFilter] = useState('all')
   const arrowId = useId()
   const activeArrowId = useId()
   const searchResultsId = useId()
   const graphNodes = [...nodes]
   const term = search.trim().toLocaleLowerCase()
   const matches = term ? graphNodes.filter(([id, node]) =>
-    id.toLocaleLowerCase().includes(term) || node.caption.toLocaleLowerCase().includes(term)) : []
+    [id, node.caption, node.ports, ...(mode === 'services' ? architectureDefinitions(data, id).flatMap(item => [item.source, item.image]) : [])]
+      .some(value => value?.toLocaleLowerCase().includes(term))) : []
   const highlighted = new Set(matches.map(([id]) => id))
   const selected = selectedId ? nodes.get(selectedId) : undefined
-  const relatedEdges = edges.filter(edge => edge.from === selectedId || edge.to === selectedId)
+  const visibleEdges = edges.filter(edge => edgeFilter === 'all' || (edgeFilter === 'startup' ? edge.kind === 'dependency' : edge.kind !== 'dependency'))
+  const relatedEdges = visibleEdges.filter(edge => edge.from === selectedId || edge.to === selectedId)
   const fitZoom = width && height ? Math.min(1, size.width / width, size.height / height) : 1
   const zoom = Math.max(0.65, fitZoom)
   const fitted = {
@@ -166,6 +170,17 @@ export function ProjectArchitectureCanvas({ data, mode, onModeChange }: {
             </ul>
           )}
         </div>
+        {mode === 'services' && edges.some(edge => edge.kind === 'dependency') && edges.some(edge => edge.kind !== 'dependency') && (
+          <label className="architecture-mode">
+            <Filter size={14} aria-hidden="true" />
+            <select aria-label="Тип связей" value={edgeFilter} onChange={event => setEdgeFilter(event.target.value)}>
+              <option value="all">Все связи</option>
+              <option value="traffic">Взаимодействия</option>
+              <option value="startup">Зависимости запуска</option>
+            </select>
+            <ChevronDown size={13} aria-hidden="true" />
+          </label>
+        )}
         <div className="architecture-tools" aria-label="Масштаб схемы">
           <button type="button" className="architecture-tool" onClick={() => zoomBy(1 / 1.2)} aria-label="Уменьшить" disabled={!nodes.size || camera.zoom <= minZoom}><Minus size={16} /></button>
           <span>{Math.round(camera.zoom * 100)}%</span>
@@ -195,13 +210,13 @@ export function ProjectArchitectureCanvas({ data, mode, onModeChange }: {
                 <marker id={arrowId} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" /></marker>
                 <marker id={activeArrowId} className="architecture-arrow-active" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L7 4L1 7" /></marker>
               </defs>
-              {edges.map((edge, index) => {
+              {visibleEdges.map((edge, index) => {
                 const from = nodes.get(edge.from)
                 const to = nodes.get(edge.to)
                 if (!from || !to || edge.from === edge.to) return null
                 const active = edge.from === selectedId || edge.to === selectedId
-                return <path key={JSON.stringify([edge, index])} className="architecture-edge" data-kind={edge.kind} data-active={active}
-                  d={architectureEdgePath(from, to, (index % 5 - 2) * 4)} markerEnd={`url(#${active ? activeArrowId : arrowId})`} />
+                return <path key={JSON.stringify([edge.from, edge.to, edge.kind])} className="architecture-edge" data-kind={edge.kind} data-active={active}
+                  d={architectureEdgePath(from, to, (index % 3 - 1) * 4 + (edge.kind === 'dependency' ? 8 : -4))} markerEnd={`url(#${active ? activeArrowId : arrowId})`} />
               })}
             </svg>
             {graphNodes.map(([id, node]) => {
@@ -215,6 +230,7 @@ export function ProjectArchitectureCanvas({ data, mode, onModeChange }: {
                   <span className="architecture-node-text">
                     <strong>{node.label}</strong>
                     {node.caption && <small>{node.caption}</small>}
+                    {node.ports && <code>{node.ports}</code>}
                   </span>
                 </button>
               )
@@ -246,25 +262,10 @@ export function ProjectArchitectureCanvas({ data, mode, onModeChange }: {
         ) : <span>Назначение папок определяется по их именам.</span>}
         {data.partial && <span>Данные собраны частично</span>}
       </div>
-      {selected && (
-        <div className="architecture-inspector">
-          <div className="architecture-inspector-title">
-            <h3>{selectedId}{mode === 'folders' ? '/' : ''}</h3>
-            <button type="button" className="architecture-tool" aria-label="Закрыть сведения об узле" onClick={() => setSelectedId(undefined)}><X size={16} /></button>
-          </div>
-          {selected.caption && <p>{selected.caption}</p>}
-          {relatedEdges.length > 0 && (
-            <ul aria-label="Связи узла">
-              {relatedEdges.map(edge => (
-                <li key={JSON.stringify(edge)}>
-                  <b>{edge.from} → {edge.to}</b>
-                  <span>{architectureEdgeLabels[edge.kind]}</span>
-                  {mode === 'services' && <code>{edge.source}</code>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+      {selected && selectedId && (
+        <ProjectArchitectureDetails name={selectedId} caption={selected.caption} mode={mode}
+          definitions={mode === 'services' ? architectureDefinitions(data, selectedId) : []}
+          edges={relatedEdges} onSelect={showNode} onClose={() => setSelectedId(undefined)} />
       )}
     </div>
   )
