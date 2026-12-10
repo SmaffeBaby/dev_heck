@@ -1,11 +1,12 @@
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Columns3, Copy, Play, RotateCw, Search, Square, Wrench, X } from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Columns3, Copy, Play, RotateCw, Search, Square, Terminal, Wrench, X } from 'lucide-react'
+import { Fragment, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { canChangeContainer, type useContainerActions } from '../../composables/Project/useContainerActions'
 import type { ProjectContainer } from '../../types/shared/containerActions'
 import type { Project } from '../../types/shared/inventory'
 import { bytes } from '../../utils/shared/formatBytes'
 import { DockerIcon } from '../shared/DockerIcon'
+import { ContainerCommandsDialog } from './ContainerCommandsDialog'
 
 const stateLabels: Record<string, string> = {
   running: 'Запущен',
@@ -52,6 +53,13 @@ export function ProjectContainers({ actions, project }: { actions: ReturnType<ty
   const [hiddenColumns, setHiddenColumns] = useState<Set<Column>>(new Set())
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set())
   const [clipboardStatus, setClipboardStatus] = useState('')
+  const commandDialog = useRef<HTMLDialogElement>(null)
+  const [commandTargets, setCommandTargets] = useState<ProjectContainer[]>([])
+
+  function showCommands(targets: ProjectContainer[]) {
+    setCommandTargets(targets)
+    commandDialog.current?.showModal()
+  }
   const readOnly = Boolean(project.managedDeployment)
   const services = new Map(project.services.map(service => [service.name, service]))
   const query = search.trim().toLowerCase()
@@ -134,6 +142,8 @@ export function ProjectContainers({ actions, project }: { actions: ReturnType<ty
             disabled={busy || !canChangeContainer('rebuild', row)} onClick={() => void execute('rebuild', 'selected', new Set([row.id]))}>
             <Wrench size={15} />
           </button>}
+          {row.commands && <button type="button" className="container-icon-button" aria-label={`Команды Docker для ${row.name}`} title="Команды Docker"
+            onClick={() => showCommands([row])}><Terminal size={15} /></button>}
         </td>}
       </tr>
     )
@@ -182,6 +192,8 @@ export function ProjectContainers({ actions, project }: { actions: ReturnType<ty
                 <button type="button" className="container-command" disabled={busy || !selectedRows.some(row => canChangeContainer('start', row))} onClick={() => void execute('start', 'selected')}><Play size={14} /> Запустить</button>
                 <button type="button" className="container-command" disabled={busy || !selectedRows.some(row => canChangeContainer('stop', row))} onClick={() => void execute('stop', 'selected')}><Square size={14} /> Остановить</button>
                 <button type="button" className="container-command" disabled={busy || !selectedRows.some(row => canChangeContainer('rebuild', row))} onClick={() => void execute('rebuild', 'selected')}><Wrench size={14} /> Пересобрать</button>
+                <button type="button" className="container-command" disabled={!selectedRows.some(row => row.commands)}
+                  onClick={() => showCommands(selectedRows)}><Terminal size={14} /> Команды</button>
               </div>
               <div className="container-action-group" aria-label="Действия со всеми контейнерами">
                 <button type="button" className="container-command" disabled={busy || !rows.some(row => canChangeContainer('start', row))} onClick={() => void execute('start', 'all')}>Запустить все</button>
@@ -235,6 +247,7 @@ export function ProjectContainers({ actions, project }: { actions: ReturnType<ty
           </div>
         </>
       )}
+      {!readOnly && <ContainerCommandsDialog dialog={commandDialog} targets={commandTargets} />}
       {batch && (
         <section className="container-progress" aria-label="Прогресс операции">
           <h3>{actionLabels[batch.action].title}</h3>

@@ -765,3 +765,14 @@
   .dom-flow, .dom-flow[data-js-step='true'] { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .dom-flow-arrow { top: auto; right: auto; bottom: -16px; left: 16px; transform: rotate(90deg); }
 }
+
+.container-commands-dialog { width: min(660px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); margin: auto; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: white; color: var(--ink); }
+.container-commands-dialog::backdrop { background: #13203188; }
+.container-commands-heading, .container-command-block > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.container-commands-heading h2 { margin: 0; font-size: 17px; }
+.container-command-block { margin-top: 12px; }
+.container-command-block h3 { color: #284a78; font-size: 14px; font-weight: 700; }
+.container-command-block .refresh-button { min-height: 30px; font-size: 12px; }
+.container-command-block pre { margin-top: 5px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #dfe7f3; border-radius: 7px; background: #f3f7ff; font-size: 12px; }
+.container-command-block p, .container-command-feedback { margin-top: 4px; font-size: 12px; }
+.container-command-feedback { min-height: 1em; color: #284a78; }

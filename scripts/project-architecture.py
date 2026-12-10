@@ -31,12 +31,16 @@ ARCHITECTURE_ROLES = {
     'supabase': 'Конфигурация и миграции Supabase',
     'migrations': 'Миграции базы данных',
     'scripts': 'Скрипты автоматизации',
+    'source': 'Исходный код проекта',
+    'stack': 'Конфигурация развёртывания сервисов',
+    'proxy': 'Конфигурация обратного прокси',
+    'db': 'Подключение к базе данных и SQL-миграции',
     'tests': 'Автоматические тесты',
     'docs': 'Документация проекта',
     'config': 'Конфигурация приложения',
 }
 ARCHITECTURE_BRANCHES = {'src', 'app', 'apps', 'packages', 'frontend', 'client', 'web', 'backend', 'server',
-                        'routes', 'services', 'queries', 'components', 'pages'}
+                        'routes', 'services', 'queries', 'components', 'pages', 'source', 'stack', 'proxy', 'db'}
 ARCHITECTURE_IGNORED = {'node_modules', 'vendor', 'dist', 'build', 'data', 'volumes', 'target', 'venv', 'backups', '__pycache__'}
 COMPOSE_CONFIG = re.compile(r'(?:docker-)?compose(?:[.-][\w.-]+)?\.ya?ml', re.ASCII)
 PROXY_CONFIG = re.compile(r'(?:[\w.-]*Caddyfile|nginx\.conf|[\w.-]+\.conf)', re.ASCII | re.IGNORECASE)
@@ -107,7 +111,7 @@ def proxy_architecture(content, source, services):
     return [{'from': origin, 'to': target, 'kind': 'proxy', 'source': source} for target in sorted(targets)]
 
 
-def project_architecture(root, project_mount):
+def project_architecture(root, project_mount, project_name):
     folders, configs, connections = [], {}, []
     dom_documents, dom_entrypoints = [], []
     dom_manifests, dom_shells = {}, {}
@@ -115,10 +119,11 @@ def project_architecture(root, project_mount):
     scanned_directories = 0
     scanned_sources = 0
     static_site = False
+    starter_page = False
     partial = False
 
     def scan(directory, prefix='', depth=0):
-        nonlocal partial, static_site, scanned_directories, scanned_sources
+        nonlocal partial, static_site, starter_page, scanned_directories, scanned_sources
         scanned_directories += 1
         try:
             entries = list_directory(directory, protected=True)
@@ -141,7 +146,8 @@ def project_architecture(root, project_mount):
                         folders.append({'path': path, 'description': description})
                     else:
                         partial = True
-                if depth < 3 and (name in ARCHITECTURE_BRANCHES or path.startswith(('apps/', 'packages/'))
+                depth_limit = 5 if parts & {'source', 'stack', 'apps', 'packages'} else 3
+                if depth < depth_limit and (name in ARCHITECTURE_BRANCHES or path.startswith(('apps/', 'packages/'))
                                   or prefix in {'src/services/', 'services/'}
                                   or (name in {'public', 'shared', 'layouts'} and
                                       (not prefix or prefix in {'src/components/', 'frontend/', 'client/', 'web/'}))
@@ -160,6 +166,8 @@ def project_architecture(root, project_mount):
                 if len(dom_documents) < 8:
                     try:
                         content, _, _ = read_text(directory, name, project_mount)
+                        if not prefix:
+                            starter_page = content.encode('utf-8') == project_page(project_name)
                         document = html_dom(path, content)
                         if document:
                             dom_documents.append(document)
@@ -175,7 +183,8 @@ def project_architecture(root, project_mount):
             elif not prefix and name in DOM_ROOT_FILES:
                 dom_entrypoints.append(path)
             elif COMPOSE_CONFIG.fullmatch(name) or (PROXY_CONFIG.fullmatch(name)
-                                                   and (name.lower().endswith('caddyfile') or 'nginx' in path.lower())):
+                                                   and (name.lower().endswith('caddyfile') or 'nginx' in path.lower()
+                                                        or 'proxy' in parts)):
                 if len(configs) >= 16:
                     partial = True
                     continue
@@ -216,9 +225,12 @@ def project_architecture(root, project_mount):
     for kind, source in code_sources.items():
         target = '/api' if kind == 'api' else 'Серверные функции'
         connections.append({'from': 'Код приложения', 'to': target, 'kind': kind, 'source': source})
+    dom_entries = framework_dom(dom_manifests, dom_entrypoints, dom_shells) + dom_documents
+    if starter_page and (services or any(entry['path'] != 'index.html' for entry in dom_entries)):
+        dom_entries = [entry for entry in dom_entries if entry['path'] != 'index.html']
+        static_site = False
     if static_site:
         connections.append({'from': 'Браузер', 'to': 'index.html', 'kind': 'static', 'source': 'index.html'})
     connections.sort(key=lambda link: (link['kind'] == 'dependency', not link['from'].startswith('Frontend')))
-    dom_entries = framework_dom(dom_manifests, dom_entrypoints, dom_shells) + dom_documents
     return {'folders': folders, 'services': sorted(services)[:60], 'connections': connections[:60],
             'partial': partial or len(services) > 60 or len(connections) > 60, 'dom': dom_entries[:8]}

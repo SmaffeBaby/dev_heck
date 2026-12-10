@@ -7,7 +7,12 @@ export const dashboardQuery = queryOptions({
   queryKey: ['dashboard'],
   queryFn: ({ signal }) => getDashboard({ signal }),
   staleTime: 20_000,
-  refetchInterval: query => query.state.data?.updating ? 3000 : false,
+  refetchInterval: query => {
+    const data = query.state.data
+    if (data?.updating) return 3000
+    if (query.state.status === 'error' || data?.inventory.hosts.some(host => !host.available)) return 20_000
+    return false
+  },
   gcTime: 10 * 60_000,
 })
 

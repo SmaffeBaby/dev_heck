@@ -1,4 +1,5 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { machineHistoryWindow, machineSampleInterval, type MachineSample } from '../../types/shared/machineHistory'
 import type { Environment, Host } from '../../types/shared/inventory'
@@ -39,15 +40,23 @@ export function startMachineHistory() {
 
   async function collect() {
     const time = Date.now()
-    const history = await readMachineHistory(time)
-    const last = history.at(-1)
+    const last = (await readMachineHistory(time)).at(-1)
     if (last && time - last.time < machineSampleInterval * 0.9) return
 
     const samples = await Promise.all(hostIds.map(id => sampleMachine(id, time)))
-    const temp = `${historyFile}.${process.pid}.tmp`
+    const history = await readMachineHistory(time)
+    const latest = history.at(-1)
+    if (latest && time - latest.time < machineSampleInterval * 0.9) return
+
+    // Vite reloads can briefly leave two collectors writing in the same process.
+    const temp = `${historyFile}.${randomUUID()}.tmp`
     await mkdir(dirname(historyFile), { recursive: true })
-    await writeFile(temp, JSON.stringify([...history, ...samples].slice(-maxSamples)), { mode: 0o600 })
-    await rename(temp, historyFile)
+    try {
+      await writeFile(temp, JSON.stringify([...history, ...samples].slice(-maxSamples)), { mode: 0o600, flag: 'wx' })
+      await rename(temp, historyFile)
+    } finally {
+      await rm(temp, { force: true })
+    }
   }
 
   function tick() {

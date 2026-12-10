@@ -3,6 +3,7 @@ import itertools
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -13,23 +14,30 @@ STOPPABLE = {'running', 'restarting', 'paused'}
 REBUILDABLE = STARTABLE | {'running'}
 MAX_SELECTION = 128
 COMPOSE_LABEL = 'com.docker.compose.'
+DEPLOYMENT_ENV_FILES = {
+    '/var/lib/spief-connect-deploy/releases': '/var/lib/spief-connect-deploy/production.env',
+}
 
 
 def emit(event, **details):
     print(json.dumps({'type': event, **details}), flush=True)
 
 
-def docker(args, password=None, timeout=9):
+def docker(args, password=None, timeout=9, variables=()):
     command = ['docker', *args]
     if password is not None:
-        command = ['sudo', '-S', '-p', '', '--', *command]
+        # sudo accepts environment assignments before the command, not after "--".
+        assignments = [f'{key}={value}' for key, value in variables]
+        command = ['sudo', '-S', '-p', '', *(assignments or ['--']), *command]
     return subprocess.run(command, input=password or '', capture_output=True, text=True,
-                          timeout=timeout, env={**os.environ, 'LC_ALL': 'C'})
+                          timeout=timeout, env={**os.environ, 'LC_ALL': 'C', **dict(variables)})
 
 
 def compose_service(labels, roots):
     directory = labels.get(COMPOSE_LABEL + 'project.working_dir', '')
     files = labels.get(COMPOSE_LABEL + 'project.config_files', '').split(',')
+    env_files = labels.get(COMPOSE_LABEL + 'project.environment_file', '')
+    env_files = env_files.split(',') if env_files else []
     project = labels.get(COMPOSE_LABEL + 'project', '')
     service = labels.get(COMPOSE_LABEL + 'service', '')
     if (labels.get(COMPOSE_LABEL + 'oneoff', '').lower() == 'true'
@@ -40,9 +48,46 @@ def compose_service(labels, roots):
             or any(not file.startswith('/') or not path_belongs_to_project(os.path.realpath(file), roots)
                    for file in files)):
         return None
+    for file in env_files:
+        resolved = os.path.realpath(file)
+        if not file.startswith('/') or not (
+            path_belongs_to_project(resolved, roots)
+            or any(path_belongs_to_project(os.path.realpath(directory), [release_root]) and resolved == allowed
+                   for release_root, allowed in DEPLOYMENT_ENV_FILES.items() if release_root in roots)
+        ):
+            return None
     flags = ('--project-directory', directory, '--project-name', project,
+             *itertools.chain.from_iterable(('--env-file', file) for file in env_files),
              *itertools.chain.from_iterable(('-f', file) for file in files))
-    return flags, service
+    variables = ()
+    release_dir = Path(os.path.realpath(directory))
+    if (project == 'spief-connect-production' and str(release_dir.parent) in DEPLOYMENT_ENV_FILES
+            and re.fullmatch(r'[a-f0-9]{40}', release_dir.name)):
+        variables = (('SPIEF_RELEASE', release_dir.name),)
+    return flags, service, variables
+
+
+def compose_rebuild_args(flags, service, replicas):
+    return ['compose', *flags, 'up', '--detach', '--build', '--no-deps', '--force-recreate',
+            '--pull', 'never', '--scale', f'{service}={replicas}', '--', service]
+
+
+def container_commands(container, replica_ids, password):
+    docker_command = ['sudo', 'docker'] if password is not None else ['docker']
+    commands = {action: shlex.join([*docker_command, action, container['id']]) for action in ('start', 'stop')}
+    if container['compose']:
+        flags, service, variables = container['compose']
+        prefix = ['sudo'] if password is not None else []
+        command = [*prefix, *(f'{key}={value}' for key, value in variables), 'docker']
+        check = shlex.join([*command, 'compose', *flags, 'ps', '--all', '--quiet', service])
+        rebuild = shlex.join([*command, *compose_rebuild_args(flags, service, len(replica_ids))])
+        expected = shlex.quote('\n'.join(sorted(replica_ids)))
+        commands['rebuild'] = (
+            f'if ids=$({check}) && [ "$(printf \'%s\\n\' "$ids" | LC_ALL=C sort)" = {expected} ]; then\n'
+            f'  {rebuild}\n'
+            "else\n  printf '%s\\n' 'Состав сервиса Compose изменился или конфигурация недоступна.' >&2\n  false\nfi"
+        )
+    return commands
 
 
 def managed_page(row, metadata, roots, environment):
@@ -236,16 +281,15 @@ def rebuild_containers(targets, root, password):
             if first['page']:
                 error = rebuild_page(first, root, password)
             else:
-                flags, service = first['compose']
+                flags, service, variables = first['compose']
                 compose = ['compose', *flags]
-                existing = docker([*compose, 'ps', '--all', '--quiet', service], password, timeout=30)
+                existing = docker([*compose, 'ps', '--all', '--quiet', service], password, timeout=30, variables=variables)
                 if existing.returncode:
                     error = 'Не удалось прочитать конфигурацию Docker Compose.'
                 elif set(existing.stdout.split()) != {item['id'] for item in group}:
                     error = 'Выберите все контейнеры этого сервиса Compose и повторите операцию.'
-                elif docker([*compose, 'up', '--detach', '--build', '--no-deps', '--force-recreate',
-                             '--pull', 'never', '--scale', f'{service}={len(group)}', '--', service],
-                            password, timeout=900).returncode:
+                elif docker(compose_rebuild_args(flags, service, len(group)), password,
+                            timeout=900, variables=variables).returncode:
                     error = 'Docker Compose не смог пересобрать сервис.'
         except subprocess.TimeoutExpired:
             error = 'Docker не ответил вовремя.'
@@ -331,8 +375,16 @@ def main():
             containers, used_password = project_containers(roots, password, environment, read_only=release is not None)
             cpu = container_cpu(containers, used_password)
             public_fields = ('id', 'name', 'image', 'state', 'rebuildable', 'ports', 'composeProject', 'startedAt')
-            print(json.dumps([{**{key: item[key] for key in public_fields}, 'cpuPercent': cpu.get(item['name'])}
-                              for item in containers.values()]), flush=True)
+            replicas = {}
+            for item in containers.values():
+                if item['compose']:
+                    replicas.setdefault(item['compose'], []).append(item['id'])
+            print(json.dumps([
+                {**{key: item[key] for key in public_fields}, 'cpuPercent': cpu.get(item['name']),
+                 **({'commands': container_commands(item, replicas.get(item['compose'], []), used_password),
+                     'composeReplicas': len(replicas.get(item['compose'], [])) or None} if release is None else {})}
+                for item in containers.values()
+            ]), flush=True)
             return 0
         if action in ('start', 'stop', 'rebuild') and options:
             scope, *selected = options

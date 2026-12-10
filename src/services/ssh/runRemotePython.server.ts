@@ -20,7 +20,7 @@ export async function runRemotePython(
   const files = file === 'server-inventory.py'
     ? ['machine-metrics.py', 'storage-inventory.py', 'project-containers.py', file]
     : file === 'dev-projects.py' ? ['project-containers.py', 'project-scaffold.py', file]
-      : file === 'project-files.py' && args[2] === 'architecture' ? ['project-containers.py', 'project-dom.py', 'project-architecture.py', file]
+      : file === 'project-files.py' && args[2] === 'architecture' ? ['project-containers.py', 'project-scaffold.py', 'project-dom.py', 'project-architecture.py', file]
         : file === 'project-files.py' ? ['project-containers.py', file]
         : file === 'publish-public-project.py' ? ['project-scaffold.py', 'public-site-container.py', file]
           : file === 'container-actions.py' ? ['project-containers.py', 'public-site-container.py', file] : [file]
@@ -40,19 +40,19 @@ export async function runRemotePython(
     let size = 0
     let settled = false
 
-    function close() {
+    function settle() {
       settled = true
       clearTimeout(timer)
-      client.end()
     }
 
     function fail() {
       if (settled) return
-      close()
+      settle()
+      client.destroy()
       reject(new Error('SSH operation unavailable'))
     }
 
-    client.once('error', fail).once('close', fail).once('ready', () => {
+    client.on('error', fail).once('close', fail).once('ready', () => {
       client.exec(command, (error, stream) => {
         if (error) return fail()
         stream.on('data', (chunk: Buffer) => {
@@ -67,14 +67,15 @@ export async function runRemotePython(
           }
         })
         stream.stderr.resume()
-        stream.once('error', fail).once('close', (code: number) => {
+      stream.on('error', fail).once('close', (code: number) => {
           if (settled) return
           if (!Number.isInteger(code)) return fail()
           if (decoder && options.onLine) {
             const finalLine = partial + decoder.end()
             if (finalLine) options.onLine(finalLine)
           }
-          close()
+        settle()
+        client.end()
           resolve({ code, output: Buffer.concat(chunks).toString('utf8') })
         })
         stream.end(options.passSudoPassword ? `${connection.password}\n` : options.input)

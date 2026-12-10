@@ -16,6 +16,8 @@ export interface ProjectContainer extends ContainerTarget {
   startedAt?: string | null
   composeProject?: string | null
   cpuPercent?: number | null
+  commands?: Partial<Record<ContainerAction, string>>
+  composeReplicas?: number | null
 }
 
 export type ContainerProgressEvent =

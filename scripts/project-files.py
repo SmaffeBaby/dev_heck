@@ -171,7 +171,7 @@ def main():
         for part in parts if action == 'list' else parts[:-1]:
             directory = child_directory(stack, directory, part, project_mount)
         if action == 'architecture':
-            result = project_architecture(directory, project_mount)
+            result = project_architecture(directory, project_mount, name)
         elif action == 'list':
             result = list_directory(directory, protected)
         elif action == 'read':
