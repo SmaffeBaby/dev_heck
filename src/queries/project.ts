@@ -3,6 +3,7 @@ import { redirect } from '@tanstack/react-router'
 import { getDeploymentAccess } from '../services/projects/deploymentAccess'
 import { getProjectArchitecture } from '../services/projects/projectArchitecture'
 import { getProjectGit } from '../services/projects/projectGit'
+import { getProjectWebsiteMetrics } from '../services/projects/projectWebsiteMetrics'
 import type { Environment } from '../types/shared/inventory'
 import type { GitBranchSelection } from '../types/shared/projectGit'
 import type { ProjectContainer } from '../types/shared/containerActions'
@@ -36,4 +37,12 @@ export const projectArchitectureQuery = (environment: Environment, project: stri
   queryFn: ({ signal }) => getProjectArchitecture({ data: { environment, project }, signal }),
   staleTime: 60_000,
   retry: false,
+})
+
+export const projectWebsiteMetricsQuery = (environment: Environment, project: string, url?: string) => queryOptions({
+  queryKey: ['project-website-browser-metrics', environment, project, url],
+  queryFn: ({ signal }) => getProjectWebsiteMetrics({ data: { environment, project }, signal }),
+  enabled: false,
+  retry: false,
+  gcTime: 15 * 60_000,
 })

@@ -39,6 +39,9 @@ activate() {
     if [[ -f $directory/compose.release.yaml ]]; then
         flags+=(-f compose.release.yaml)
     fi
+    if [[ -f $directory/compose.website-metrics.yaml ]]; then
+        flags+=(-f compose.website-metrics.yaml)
+    fi
     (cd "$directory" && docker compose --env-file .env.production "${flags[@]}" \
         up -d --no-build --wait --wait-timeout 120)
 }
@@ -79,8 +82,12 @@ fi
         echo "Release is missing docker/Production.Caddyfile." >&2
         exit 1
     fi
-    docker compose --env-file .env.production -f compose.production.yaml -f compose.release.yaml config --quiet
-    docker compose --env-file .env.production -f compose.production.yaml -f compose.release.yaml build
+    flags=(-f compose.production.yaml -f compose.release.yaml)
+    if [[ -f compose.website-metrics.yaml ]]; then
+        flags+=(-f compose.website-metrics.yaml)
+    fi
+    docker compose --env-file .env.production "${flags[@]}" config --quiet
+    docker compose --env-file .env.production "${flags[@]}" build
 )
 
 if activate "$release" && switch_current "releases/$sha" && health; then

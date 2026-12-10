@@ -1,0 +1,18 @@
+services:
+  website-browser:
+    build:
+      context: .
+      target: website-browser
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      # Playwright's Docker profile, pinned to v1.65.1, allows Chromium's user namespace sandbox.
+      - seccomp:./docker/website-browser-seccomp.json
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    shm_size: 256m
+    mem_limit: 768m
+    pids_limit: 256
+    restart: unless-stopped

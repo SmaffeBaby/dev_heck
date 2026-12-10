@@ -790,3 +790,29 @@
 .architecture-edge-evidence { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 4px; }
 .architecture-edge-evidence > span { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 5px; max-width: 100%; padding: 2px 6px; border-radius: 4px; background: #fff; }
 .architecture-edge-evidence b { color: #36567a; font-size: 11px; }
+
+.project-website-metrics { min-width: 0; }
+.website-metrics-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.website-metrics-heading h2 { margin: 0; }
+.website-metrics-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.website-metrics-grid > div { min-width: 0; padding: 9px 11px; border: 1px solid #dfe7f3; border-radius: 8px; background: #f9fbfe; }
+.website-metrics-grid > .website-metric-primary { background: #eef4ff; }
+.website-metrics-grid dt { color: #425e80; font-size: 12px; font-weight: 650; }
+.website-metrics-grid dd { color: #213f6a; font-size: clamp(16px, 2vw, 22px); font-weight: 740; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.website-metric-status[data-status='2'] { color: #24765b; }
+.website-metric-status:is([data-status='4'], [data-status='5']) { color: #a83949; }
+.website-metrics-detail, .website-metrics-detail dl, .website-metrics-detail dl div, .website-metrics-detail time { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
+.website-metrics-detail { justify-content: space-between; gap: 5px 14px; margin-top: 9px; color: #4a6384; font-size: 12px; }
+.website-metrics-detail dl { gap: 4px 14px; }
+.website-metrics-detail dd { font-weight: 650; font-variant-numeric: tabular-nums; }
+.website-metrics-feedback { margin-top: 8px; }
+@media (max-width: 900px) { .website-metrics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 515px) { .website-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.website-metrics-resources { margin-top: 12px; }
+.website-metrics-resources h3 { margin-bottom: 5px; color: #284a78; font-size: 13px; font-weight: 700; }
+.website-metrics-resources h3 small { margin-left: 5px; color: #4a6384; font-weight: 500; }
+.website-resource-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
+.website-resource-grid > div { padding: 6px 9px; border: 1px solid #dfe7f3; border-radius: 6px; font-size: 12px; }
+.website-resource-grid dt { color: #425e80; }
+.website-resource-grid dd { color: #284a78; font-weight: 700; font-variant-numeric: tabular-nums; }
+.website-resource-grid dd span { font-weight: 500; }

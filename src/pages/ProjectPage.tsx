@@ -31,7 +31,7 @@ export function ProjectPage() {
   return <ProjectPageContent key={`${host.id}/${projectName}`} {...data} host={host} />
 }
 
-function ProjectPageContent({ email, host, project, metadata, servers, projectName, tab: requestedTab, section, deleteError }: ReturnType<typeof useProjectPage> & { host: Host }) {
+function ProjectPageContent({ email, host, project, metadata, siteUrl, servers, projectName, tab: requestedTab, section, deleteError }: ReturnType<typeof useProjectPage> & { host: Host }) {
   const queryClient = useQueryClient()
   const [justPublished, setJustPublished] = useState<string>()
   const publishedUrl = host.id === 'dev' ? justPublished ?? project?.publishedUrl : project?.publishedUrl
@@ -82,7 +82,7 @@ function ProjectPageContent({ email, host, project, metadata, servers, projectNa
                   <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'containers' }}>К контейнерам</Link>
                 </p>
               )}
-              {tab === 'overview' && <ProjectOverview project={project} environment={host.id} />}
+              {tab === 'overview' && <ProjectOverview project={project} environment={host.id} websiteUrl={publishedUrl ?? siteUrl} />}
               {tab === 'git' && <ProjectGit key={`${host.id}/${projectName}`} environment={host.id} project={projectName} />}
               {tab === 'containers' && <ProjectContainers actions={actions} project={project} />}
               {tab === 'files' && <ProjectFiles key={`${host.id}/${projectName}`} environment={host.id} name={projectName} />}

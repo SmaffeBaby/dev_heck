@@ -3,8 +3,9 @@ import type { Environment, Project } from '../../types/shared/inventory'
 import { bytes } from '../../utils/shared/formatBytes'
 import { DockerIcon } from '../shared/DockerIcon'
 import { ProjectArchitecturePanel } from './ProjectArchitecturePanel'
+import { ProjectWebsiteMetrics } from './ProjectWebsiteMetrics'
 
-export function ProjectOverview({ project, environment }: { project: Project; environment: Environment }) {
+export function ProjectOverview({ project, environment, websiteUrl }: { project: Project; environment: Environment; websiteUrl?: string }) {
   return (
     <>
       <section className="summary-grid" aria-label="Ресурсы проекта">
@@ -21,6 +22,7 @@ export function ProjectOverview({ project, environment }: { project: Project; en
           <div className="summary-number">{project.memoryBytes === null && !project.services.length ? '—' : project.services.length}</div>
         </div>
       </section>
+      <ProjectWebsiteMetrics environment={environment} project={project.name} url={websiteUrl} />
       <section className="project-info-card dash-section">
         <h2><FolderOpen size={18} /> Компоненты проекта</h2>
         {project.components.length ? (

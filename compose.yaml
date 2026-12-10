@@ -22,9 +22,16 @@ x-app-runtime: &app-runtime
     - supabase
 
 services:
+  website-browser:
+    extends:
+      file: compose.website-metrics.yaml
+      service: website-browser
+
   dev:
     <<: *app-runtime
     profiles: [development]
+    depends_on:
+      - website-browser
     environment:
       <<: *app-environment
       VITE_SUPABASE_URL: /
