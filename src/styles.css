@@ -85,6 +85,7 @@
 .summary-label { display: flex; align-items: center; gap: 8px; color: #455975; font-weight: 650; }
 .summary-label svg { color: #3a6bc3; flex: 0 0 auto; }
 .summary-number { margin-block: 4px; color: #142642; font-size: clamp(24px, 2.65vw, 35px); font-variant-numeric: tabular-nums; font-weight: 740; letter-spacing: -.04em; line-height: 1.15; }
+.project-disk-number { display: flex; flex-wrap: wrap; column-gap: .3em; }
 .summary-card p { margin-top: 8px; display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; }
 .capacity-track { height: 7px; overflow: hidden; border-radius: 999px; background: #dbe5f3; }
 .capacity-fill { height: 100%; border-radius: inherit; background: #3d70d7; }
@@ -156,6 +157,8 @@
 .project-group th > span { display: flex; align-items: center; gap: 6px; }
 .project-row :is(th, td) { padding: 9px 13px; border-bottom: 1px solid #e9edf4; vertical-align: middle; }
 .project-row:hover { background: #f9fbff; }
+.project-total, .project-total:hover { background: #f5f8fc; }
+.project-total th { color: #375783; font-size: 12px; font-weight: 700; }
 .project-identity { padding-inline-start: 22px; }
 .project-links { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
 .project-name { position: relative; display: inline-flex; align-items: center; gap: 6px; padding-block: 1px; border-radius: 4px; overflow-wrap: anywhere; }
@@ -297,6 +300,9 @@
 .project-info-list li :is(strong, code) { display: block; overflow-wrap: anywhere; }
 .project-info-list li code { color: var(--muted); font-size: 12px; }
 .project-info-list li > span { flex: 0 0 auto; color: #324d73; font-weight: 650; }
+.project-release-row, .project-releases-error { align-items: center; }
+.project-release-row .project-runtime-status { margin-block: 3px; }
+.project-releases-error { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .profile-settings { display: grid; max-width: 760px; gap: 14px; }
 .profile-details { display: grid; gap: 4px; }
 .profile-details dt { color: var(--muted); font-size: 13px; }

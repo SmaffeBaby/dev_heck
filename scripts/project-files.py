@@ -3,6 +3,7 @@ import fcntl
 import hashlib
 import json
 import os
+import pwd
 import re
 import secrets
 import stat
@@ -32,12 +33,12 @@ def segment(name, protected):
     return name
 
 
-def project_directory(stack, environment, name, release):
+def project_directory(stack, environment, name, release, home_path):
     if release is not None:
         root = os.open(release, DIRECTORY)
         stack.callback(os.close, root)
         return root
-    home = os.open(os.path.expanduser('~'), DIRECTORY)
+    home = os.open(home_path, DIRECTORY)
     stack.callback(os.close, home)
     if environment == 'dev' and 2 <= len(name) <= 48 and re.fullmatch(r'[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*', name):
         base = os.open('dev-projects', DIRECTORY, dir_fd=home)
@@ -165,8 +166,12 @@ def main():
         raise FileError(4)
     if release is not None and action == 'save':
         raise FileError(5)
+    home_path = os.path.expanduser('~')
+    if os.geteuid() == 0 and (environment, name, action, path) == ('crm', 'magnat', 'architecture', ''):
+        # sudo switches HOME to root, while the project lives in the SSH user's home.
+        home_path = pwd.getpwnam(os.environ['SUDO_USER']).pw_dir
     with ExitStack() as stack:
-        directory = project_directory(stack, environment, name, release)
+        directory = project_directory(stack, environment, name, release, home_path)
         project_mount = mount_id(directory)
         for part in parts if action == 'list' else parts[:-1]:
             directory = child_directory(stack, directory, part, project_mount)

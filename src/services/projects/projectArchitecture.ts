@@ -18,7 +18,7 @@ export const getProjectArchitecture = createServerFn({ method: 'GET' })
     if (!await getCurrentUser()) throw redirect({ to: '/login' })
     try {
       const { code, output } = await runRemotePython(data.environment, 'project-files.py',
-        [data.environment, data.project, 'architecture', ''], { timeout: 10 })
+        [data.environment, data.project, 'architecture', ''], { timeout: 10, passSudoPassword: data.environment === 'crm' })
       if (code === 0) return JSON.parse(output) as ProjectArchitecture
     } catch {
       // The overview can still show the rest of the project information.

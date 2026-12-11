@@ -12,7 +12,7 @@ export const stackSections = {
 
 export type StackSection = keyof typeof stackSections
 
-export function parseProjectSearch(search: Record<string, unknown>): { tab?: 'git' | 'containers' | 'files' | 'stack' | 'prompts' | 'publish'; section?: StackSection; github?: GitHubConnectionMessage; deleteError?: DeleteProjectError } {
+export function parseProjectSearch(search: Record<string, unknown>): { tab?: 'git' | 'containers' | 'releases' | 'files' | 'stack' | 'prompts' | 'publish'; section?: StackSection; github?: GitHubConnectionMessage; deleteError?: DeleteProjectError } {
   const deleteError = parseDeleteProjectError(search.deleteError)
   if (deleteError) return { deleteError }
   if (search.tab === 'publish') return { tab: 'publish' }
@@ -22,6 +22,7 @@ export function parseProjectSearch(search: Record<string, unknown>): { tab?: 'gi
       ? { tab: 'git', github } : { tab: 'git' }
   }
   if (search.tab === 'containers') return { tab: 'containers' }
+  if (search.tab === 'releases') return { tab: 'releases' }
   if (search.tab === 'files') return { tab: 'files' }
   if (search.tab === 'prompts') return { tab: 'prompts' }
   if (search.tab !== 'stack') return {}

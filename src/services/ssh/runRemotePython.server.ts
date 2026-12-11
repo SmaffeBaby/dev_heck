@@ -23,12 +23,17 @@ export async function runRemotePython(
       : file === 'project-files.py' && args[2] === 'architecture' ? ['project-containers.py', 'project-scaffold.py', 'project-dom.py', 'project-architecture.py', file]
         : file === 'project-files.py' ? ['project-containers.py', file]
         : file === 'publish-public-project.py' ? ['project-scaffold.py', 'public-site-container.py', file]
-          : file === 'container-actions.py' ? ['project-containers.py', 'public-site-container.py', file] : [file]
+          : file === 'container-actions.py' ? ['project-containers.py', 'public-site-container.py',
+            ...(args[2] === 'release-storage' ? ['project-release-storage.py'] : []), file] : [file]
   const sources = await Promise.all(files.map(name => readFile(`scripts/${name}`, 'utf8')))
   const script = file === 'machine-metrics.py'
     ? `${sources[0]}\nimport json\nprint(json.dumps(machine_metrics()))`
     : sources.join('\n')
-  const runner = file === 'publish-project.py' || file === 'publish-public-project.py' ? 'sudo -S -p \'\' -- python3' : 'python3'
+  const crmArchitecture = id === 'crm' && file === 'project-files.py' && args.length === 4
+    && args[0] === 'crm' && args[1] === 'magnat' && args[2] === 'architecture' && args[3] === ''
+  const runner = file === 'publish-project.py' || file === 'publish-public-project.py' || crmArchitecture
+    ? 'sudo -S -p \'\' -- python3'
+    : 'python3'
   const command = `timeout ${options.timeout}s ${runner} -c ${shellQuote(script)} ${args.map(shellQuote).join(' ')}`
 
   return new Promise((resolve, reject) => {

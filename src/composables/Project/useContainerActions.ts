@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { dashboardQuery } from '../../queries/dashboard'
-import { projectContainersQuery } from '../../queries/project'
+import { projectContainerDiskQuery, projectContainersQuery } from '../../queries/project'
 import { useEffect, useRef, useState } from 'react'
 import type { ContainerAction, ContainerProgressEvent, ContainerScope, ContainerTarget, ProjectContainer } from '../../types/shared/containerActions'
 import type { Environment } from '../../types/shared/inventory'
@@ -134,6 +134,7 @@ export function useContainerActions(environment: Environment, projectName: strin
       running.current = false
       setBusy(false)
       void queryClient.invalidateQueries({ queryKey: dashboardQuery.queryKey })
+      void queryClient.invalidateQueries({ queryKey: projectContainerDiskQuery(environment, projectName).queryKey })
     }
   }
 

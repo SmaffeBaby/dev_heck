@@ -3,6 +3,7 @@ import type { Environment, Project } from '../../types/shared/inventory'
 import { bytes } from '../../utils/shared/formatBytes'
 import { DockerIcon } from '../shared/DockerIcon'
 import { ProjectArchitecturePanel } from './ProjectArchitecturePanel'
+import { ProjectDiskSize } from './ProjectDiskSize'
 import { ProjectWebsiteMetrics } from './ProjectWebsiteMetrics'
 
 export function ProjectOverview({ project, environment, websiteUrl }: { project: Project; environment: Environment; websiteUrl?: string }) {
@@ -11,7 +12,7 @@ export function ProjectOverview({ project, environment, websiteUrl }: { project:
       <section className="summary-grid" aria-label="Ресурсы проекта">
         <div className="summary-card">
           <div className="summary-label"><HardDrive size={18} /> Размер каталога</div>
-          <div className="summary-number">{project.diskPartial ? '≥ ' : ''}{bytes(project.diskBytes)}</div>
+          <ProjectDiskSize project={project} environment={environment} showDetails />
         </div>
         <div className="summary-card">
           <div className="summary-label"><MemoryStick size={18} /> RAM контейнеров</div>

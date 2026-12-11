@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, Braces, CircleAlert, ExternalLink, FileText, Folder, FolderOpen, LayoutGrid, Server, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Braces, CircleAlert, ExternalLink, FileText, Folder, FolderOpen, LayoutGrid, Package, Server, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { DeleteProjectDialog } from '../components/Project/DeleteProjectDialog'
 import { ProjectContainers } from '../components/Project/ProjectContainers'
@@ -10,6 +10,7 @@ import { ProjectPowerSwitch } from '../components/Project/ProjectPowerSwitch'
 import { ProjectPublication } from '../components/Project/ProjectPublication'
 import { ProjectPrompts } from '../components/Project/ProjectPrompts'
 import { ProjectOverview } from '../components/Project/ProjectOverview'
+import { ProjectReleases } from '../components/Project/ProjectReleases'
 import { ProjectStack } from '../components/Project/ProjectStack'
 import { DashboardSidebar } from '../components/shared/DashboardSidebar'
 import { DockerIcon } from '../components/shared/DockerIcon'
@@ -70,6 +71,7 @@ function ProjectPageContent({ email, host, project, metadata, siteUrl, servers, 
                 <Link from="/projects/$environment/$projectName" to="." search={{}} activeOptions={{ exact: true }} aria-current={tab === 'overview' ? 'page' : undefined}><LayoutGrid size={17} /> Обзор</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'git' }} activeOptions={{ exact: true }} aria-current={tab === 'git' ? 'page' : undefined}><GitHubIcon size={17} /> Git-проекта</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'containers' }} activeOptions={{ exact: true }} aria-current={tab === 'containers' ? 'page' : undefined}><DockerIcon size={17} /> Контейнеры</Link>
+                <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'releases' }} activeOptions={{ exact: true }} aria-current={tab === 'releases' ? 'page' : undefined}><Package size={17} /> Релизы</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'files' }} activeOptions={{ exact: true }} aria-current={tab === 'files' ? 'page' : undefined}><FolderOpen size={17} /> Файлы проекта</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'stack', section }} activeOptions={{ exact: true }} aria-current={tab === 'stack' ? 'page' : undefined}><Braces size={17} /> Стек</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'prompts' }} activeOptions={{ exact: true }} aria-current={tab === 'prompts' ? 'page' : undefined}><FileText size={17} /> Промты</Link>
@@ -85,6 +87,7 @@ function ProjectPageContent({ email, host, project, metadata, siteUrl, servers, 
               {tab === 'overview' && <ProjectOverview project={project} environment={host.id} websiteUrl={publishedUrl ?? siteUrl} />}
               {tab === 'git' && <ProjectGit key={`${host.id}/${projectName}`} environment={host.id} project={projectName} />}
               {tab === 'containers' && <ProjectContainers actions={actions} project={project} />}
+              {tab === 'releases' && <ProjectReleases environment={host.id} project={project.name} />}
               {tab === 'files' && <ProjectFiles key={`${host.id}/${projectName}`} environment={host.id} name={projectName} />}
               {tab === 'publish' && canPublish && <ProjectPublication key={projectName} name={projectName} published={publishedUrl === publicProjectUrl(projectName)} onPublished={(url) => {
                 setJustPublished(url)
