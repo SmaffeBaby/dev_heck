@@ -14,7 +14,7 @@ export function NewProjectPage() {
   const { error, name } = route.useSearch()
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar email={user.email} servers={serverNavigation(inventory.hosts)} />
+      <DashboardSidebar email={user.email} servers={serverNavigation(inventory)} />
       <main className="dash-main">
         <div className="dash-content">
           <Link to="/" className="project-back"><ArrowLeft size={16} /> Все проекты</Link>

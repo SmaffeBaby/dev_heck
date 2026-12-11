@@ -16,5 +16,5 @@ export function useProjectPage() {
   const { data: websiteMetadata } = useQuery({ ...dashboardProjectMetadataQuery, enabled: Boolean(siteUrl) })
   const metadata = siteUrl ? websiteMetadata?.[siteUrl] : undefined
   const { tab, section, deleteError } = projectRoute.useSearch()
-  return { email: user.email, host, project, metadata, siteUrl, servers: serverNavigation(inventory.hosts), projectName, tab: tab ?? 'overview', section, deleteError }
+  return { email: user.email, host, project, metadata, siteUrl, servers: serverNavigation(inventory), projectName, tab: tab ?? 'overview', section, deleteError }
 }

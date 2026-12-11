@@ -15,7 +15,7 @@ export function DnsPage() {
 
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar email={user.email} servers={serverNavigation(inventory.hosts)} />
+      <DashboardSidebar email={user.email} servers={serverNavigation(inventory)} />
       <main className="dash-main">
         <div className="dash-content">
           <header className="page-heading">

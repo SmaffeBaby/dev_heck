@@ -16,7 +16,7 @@ export function AccountPage() {
 
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar email={email} servers={dashboard && serverNavigation(dashboard.inventory.hosts)} />
+      <DashboardSidebar email={email} servers={dashboard && serverNavigation(dashboard.inventory)} />
       <main className="dash-main">
         <div className="dash-content">
           <header className="page-heading">

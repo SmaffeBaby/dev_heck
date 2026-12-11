@@ -1,8 +1,11 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link, useMatch } from '@tanstack/react-router'
 import { ChevronDown, Folder, LayoutGrid, Search, Server, X } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
+import { dashboardProjectMetadataQuery } from '../../queries/dashboard'
 import type { Environment } from '../../types/shared/inventory'
 import { filterServerNavigation, normalizeServerSearch, type ServerNavigation } from '../../utils/shared/serverNavigation'
+import { ProjectFavicon } from './ProjectFavicon'
 
 const exact = { exact: true } as const
 
@@ -15,6 +18,10 @@ export function SidebarServers({ servers }: { servers?: ServerNavigation }) {
   const activeProject = useMatch({ from: '/projects/$environment/$projectName', shouldThrow: false })
   const search = normalizeServerSearch(query)
   const visible = filterServerNavigation(servers ?? [], search)
+  const { data: websiteMetadata } = useQuery({
+    ...dashboardProjectMetadataQuery,
+    enabled: Boolean(servers?.some(server => server.projects.some(project => project.websiteUrl))),
+  })
 
   function updateSearch(value: string) {
     setQuery(value)
@@ -70,14 +77,18 @@ export function SidebarServers({ servers }: { servers?: ServerNavigation }) {
                 </button>
               </div>
               <ul className="sidebar-project-list" id={projectListId} hidden={!expanded}>
-                {server.projects.map(project => (
-                  <li key={project}>
-                    <Link className="sidebar-route" to="/projects/$environment/$projectName"
-                      params={{ environment: server.id, projectName: project }} activeOptions={{ exact: true, includeSearch: false }}>
-                      <Folder size={14} aria-hidden="true" /><span>{project}</span>
-                    </Link>
-                  </li>
-                ))}
+                {server.projects.map(({ name, websiteUrl }) => {
+                  const favicon = websiteUrl && websiteMetadata?.[websiteUrl]?.favicon
+                  return (
+                    <li key={name}>
+                      <Link className="sidebar-route" to="/projects/$environment/$projectName"
+                        params={{ environment: server.id, projectName: name }} activeOptions={{ exact: true, includeSearch: false }}>
+                        {favicon && <ProjectFavicon src={favicon} size={14} lazy />}
+                        <Folder size={14} aria-hidden="true" /><span>{name}</span>
+                      </Link>
+                    </li>
+                  )
+                })}
                 {!server.projects.length && <li className="sidebar-search-empty">{server.available ? 'Проектов пока нет' : 'Сервер недоступен'}</li>}
               </ul>
             </li>

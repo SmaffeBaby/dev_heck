@@ -18,5 +18,5 @@ export const getTrash = createServerFn({ method: 'GET' }).handler(async () => {
       ? ports?.get(entry.name)
       : undefined,
   }))
-  return { email: user.email, entries: withoutConflicts ?? null, servers: serverNavigation(inventory.hosts) }
+  return { email: user.email, entries: withoutConflicts ?? null, servers: serverNavigation(inventory) }
 })

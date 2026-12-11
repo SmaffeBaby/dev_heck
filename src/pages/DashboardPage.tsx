@@ -60,7 +60,7 @@ export function DashboardPage() {
 
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar email={email} servers={serverNavigation(inventory.hosts)} />
+      <DashboardSidebar email={email} servers={serverNavigation(inventory)} />
 
       <main className="dash-main">
         <div className="dash-content">
