@@ -12,7 +12,7 @@ export function ProjectOverview({ project, environment, websiteUrl }: { project:
       <section className="summary-grid" aria-label="Ресурсы проекта">
         <div className="summary-card">
           <div className="summary-label"><HardDrive size={18} /> Размер каталога</div>
-          <ProjectDiskSize project={project} environment={environment} showDetails />
+          <ProjectDiskSize project={project} showDetails />
         </div>
         <div className="summary-card">
           <div className="summary-label"><MemoryStick size={18} /> RAM контейнеров</div>

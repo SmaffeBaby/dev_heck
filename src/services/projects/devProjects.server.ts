@@ -1,5 +1,5 @@
 import { getCurrentUser } from '../auth/session'
-import { invalidateInventory } from '../inventory/inventory.server'
+import { backendJson } from '../backend/client.server'
 import { runRemotePython } from '../ssh/runRemotePython.server'
 import type { CreateProjectError } from '../../utils/NewProject/createProjectErrors'
 import { isProjectName } from '../../utils/shared/projectName'
@@ -21,11 +21,10 @@ export async function handleCreateProject(request: Request) {
   if (!isProjectName(name)) return formError('invalid', formName)
 
   try {
-    const { code } = await runRemotePython('dev', 'publish-public-project.py', ['create', name], { timeout: 65, passSudoPassword: true })
-    if (code === 3) return formError('exists', name)
-    if (code === 5) return formError('addressTaken', name)
-    if (code !== 0) return formError('unavailable', name)
-    invalidateInventory()
+    const result = await backendJson<'created' | CreateProjectError>(
+      `/internal/dev-projects/${encodeURIComponent(name)}/create`, {}, 80_000,
+    )
+    if (result !== 'created') return formError(result, name)
     return sessionRedirect(`/projects/dev/${name}?tab=publish`)
   } catch {
     return formError('unavailable', name)

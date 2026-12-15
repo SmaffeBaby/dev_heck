@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
-import { Activity, CircleAlert, Database, FolderOpen, HardDrive, RefreshCw, Terminal } from 'lucide-react'
+import { Activity, CircleAlert, Database, FolderOpen, HardDrive, LoaderCircle, RefreshCw, Terminal } from 'lucide-react'
 import { CapacityBar } from '../components/Dashboard/CapacityBar'
+import { DashboardOverviewLoading, MachineHistoryLoading } from '../components/Dashboard/DashboardLoading'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ProjectsTable } from '../components/Dashboard/ProjectsTable'
 import { StorageBreakdown } from '../components/Dashboard/StorageBreakdown'
@@ -9,6 +10,7 @@ import { DashboardSidebar } from '../components/shared/DashboardSidebar'
 import { useDashboardPage } from '../composables/Dashboard/useDashboardPage'
 import { bytes } from '../utils/shared/formatBytes'
 import { serverNavigation } from '../utils/shared/serverNavigation'
+import type { Environment } from '../types/shared/inventory'
 
 const MachineHistoryCharts = lazy(() => import('../components/Dashboard/MachineHistoryCharts'))
 const time = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit', second: '2-digit' })
@@ -24,6 +26,10 @@ function NearViewport({ children, placeholder }: { children: ReactNode; placehol
   useEffect(() => {
     const element = target.current
     if (!element) return
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisible(true)
+      return
+    }
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return
       setVisible(true)
@@ -36,14 +42,15 @@ function NearViewport({ children, placeholder }: { children: ReactNode; placehol
   return <div ref={target}>{visible ? children : placeholder}</div>
 }
 
-export function DashboardPending({ email }: { email: string | null }) {
+export function DashboardPending({ email, server }: { email: string | null; server?: Environment }) {
+  const title = server === 'dev' ? 'Dev-projects' : server === 'crm' ? 'CRM' : 'Обзор сервера'
   return (
     <div className="dashboard-shell">
       <DashboardSidebar email={email} />
-      <main className="dash-main" aria-busy="true">
+      <main className="dash-main">
         <div className="dash-content">
-          <header className="page-heading"><h1>Обзор сервера</h1></header>
-          <div className="summary-card" role="status">Загружаем данные серверов…</div>
+          <header className="page-heading"><h1>{title}</h1></header>
+          <DashboardOverviewLoading />
         </div>
       </main>
     </div>
@@ -56,7 +63,6 @@ export function DashboardPage() {
     refreshing, failedRefresh, active, certificates, capacity, hasDiskData, online, count,
     groups, visibleCount, refresh,
   } = useDashboardPage()
-  const chartsPlaceholder = <p className="machine-message machine-charts-placeholder" role="status">Загружаем графики…</p>
 
   return (
     <div className="dashboard-shell">
@@ -70,9 +76,14 @@ export function DashboardPage() {
               <p>{selection === 'all' ? 'Диски, память и проекты виртуальных машин' : active[0]?.hostname}</p>
             </div>
             <div className="page-actions">
-              <span className="update-time" role="status">{refreshing || updating ? 'Собираем метрики…' : `Обновлено в ${time.format(new Date(inventory.updatedAt))}`}</span>
+              <span className={`update-time${updating && !refreshing ? ' update-time-busy' : ''}`} role="status">
+                {refreshing ? 'Обновляем сводку' : updating ? (
+                  <><LoaderCircle size={14} className="spin" aria-hidden="true" /> Обновляем данные ВМ и проектов</>
+                ) : `Обновлено в ${time.format(new Date(inventory.updatedAt))}`}
+              </span>
               <button type="button" className="refresh-button" onClick={refresh} disabled={refreshing}>
-                <RefreshCw size={16} className={refreshing ? 'spin' : undefined} /> Обновить
+                <RefreshCw size={16} className={refreshing ? 'spin' : undefined} aria-hidden="true" />
+                {refreshing ? 'Обновляем…' : 'Обновить'}
               </button>
             </div>
           </header>
@@ -117,8 +128,8 @@ export function DashboardPage() {
             )}
             <h2 id="machines-title">Виртуальные машины</h2>
             <div className="machine-grid">{active.map(host => <VirtualMachineCard key={host.id} host={host} />)}</div>
-            <NearViewport placeholder={chartsPlaceholder}>
-              <Suspense fallback={chartsPlaceholder}><MachineHistoryCharts hosts={active} /></Suspense>
+            <NearViewport placeholder={<div className="machine-charts-placeholder" aria-hidden="true" />}>
+              <Suspense fallback={<MachineHistoryLoading />}><MachineHistoryCharts hosts={active} /></Suspense>
             </NearViewport>
           </section>
 

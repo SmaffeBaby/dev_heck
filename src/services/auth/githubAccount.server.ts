@@ -1,3 +1,4 @@
+import { githubRequest as fetchGitHub } from '../backend/client.server'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { deleteCookie, getCookie, getRequestProtocol, getRequestUrl, setCookie, setResponseHeader } from '@tanstack/react-start/server'
 import type { GitHubConnectionMessage } from '../../utils/shared/githubConnection'
@@ -165,7 +166,7 @@ export async function handleGitHubCallback(request: Request) {
     })
     const tokens = ok ? readGitHubTokens(body) : null
     if (!tokens) return redirectAfterGitHub(returnPath, 'failed')
-    const profileResponse = await fetch('https://api.github.com/user', {
+    const profileResponse = await fetchGitHub('https://api.github.com/user', {
       headers: { Authorization: `Bearer ${tokens.token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'dev-check' },
       redirect: 'error',
       signal: AbortSignal.timeout(8000),

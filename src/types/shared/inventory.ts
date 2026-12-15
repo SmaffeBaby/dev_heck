@@ -55,6 +55,7 @@ export interface Project extends Component {
   hasPreview: boolean
   publishedUrl?: string
   diskPartial: boolean
+  containerDiskBytes?: number | null
   memoryBytes: number | null
   memoryPartial: boolean
   components: Component[]

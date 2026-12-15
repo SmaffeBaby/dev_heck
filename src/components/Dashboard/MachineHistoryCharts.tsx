@@ -10,6 +10,7 @@ import { machineHistoryQuery } from '../../queries/dashboard'
 import type { Environment, Host } from '../../types/shared/inventory'
 import { machineSampleInterval } from '../../types/shared/machineHistory'
 import { magnitude } from '../../utils/shared/formatNumbers'
+import { MachineHistoryLoading } from './DashboardLoading'
 
 const hour = 60 * 60_000
 const ranges = [{ label: '1 ч', hours: 1 }, { label: '6 ч', hours: 6 }, { label: '24 ч', hours: 24 }]
@@ -81,6 +82,8 @@ export default function MachineHistoryCharts({ hosts }: { hosts: Host[] }) {
     })
   }, [data, dataUpdatedAt, hosts, hours])
 
+  if (isPending) return <MachineHistoryLoading />
+
   return (
     <section className="machine-history" aria-labelledby="machine-history-title">
       <div className="machine-history-toolbar">
@@ -106,7 +109,7 @@ export default function MachineHistoryCharts({ hosts }: { hosts: Host[] }) {
             </ul>
             {hasData
               ? <Chart height={220} definition={definition} ariaLabel={title} />
-              : <p className="machine-chart-empty" role="status">{isPending ? 'Загружаем историю…' : 'За выбранный период пока нет замеров.'}</p>}
+              : <p className="machine-chart-empty" role="status">За выбранный период пока нет замеров.</p>}
           </div>
         ))}
       </div>

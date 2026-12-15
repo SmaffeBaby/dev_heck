@@ -1,15 +1,12 @@
 import { redirect } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server'
-import { isDnsType, isTimewebRecordId, isZoneName, normalizeName, type DnsDeleteOutcome, type DnsRecord } from '../../types/shared/dns'
+import { isDnsType, isTimewebRecordId, isZoneName, normalizeName, type DnsCheck, type DnsDeleteOutcome, type DnsRecord, type DnsSnapshot } from '../../types/shared/dns'
 import { prepareDnsRecord, type NewRecordFields } from '../../utils/Dns/newRecord'
 import { publicProjectUrl } from '../../utils/Project/publication'
 import { isSameOriginForm } from '../../utils/shared/sessionForm.server'
 import { getCurrentUser } from '../auth/session'
-import { publishDnsRecord } from './createDns.server'
-import { deleteTimewebRecords } from './deleteDns.server'
-import { readDnsSnapshot } from './dnsRecords.server'
-import { assessDns, resolvePublicDns } from './publicDns.server'
+import { backendJson } from '../backend/client.server'
 
 export const getDnsRecords = createServerFn({ method: 'POST' })
   .validator((names: string[]) => {
@@ -21,7 +18,7 @@ export const getDnsRecords = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     if (!await getCurrentUser()) throw redirect({ to: '/login' })
     setResponseHeader('Cache-Control', 'private, no-store')
-    return readDnsSnapshot([new URL(publicProjectUrl('dev-check')).hostname, ...data])
+    return backendJson<DnsSnapshot>('/internal/dns/snapshot', [new URL(publicProjectUrl('dev-check')).hostname, ...data])
   })
 
 export const checkDnsRecord = createServerFn({ method: 'POST' })
@@ -37,7 +34,7 @@ export const checkDnsRecord = createServerFn({ method: 'POST' })
   .handler(async ({ data: { name, type, value } }) => {
     if (!await getCurrentUser()) throw redirect({ to: '/login' })
     setResponseHeader('Cache-Control', 'private, no-store')
-    return assessDns(type, value, await resolvePublicDns(name, type))
+    return backendJson<DnsCheck>('/internal/dns/check', { name, type, value })
   })
 
 export const addDnsRecord = createServerFn({ method: 'POST' })
@@ -62,7 +59,7 @@ export const addDnsRecord = createServerFn({ method: 'POST' })
       return { error: error instanceof Error ? error.message : 'Некорректные данные DNS-записи.' }
     }
     if (record.mode === 'zone') return { error: 'Для этой записи выберите выгрузку .zone.' }
-    return publishDnsRecord(record)
+    return backendJson<{ error?: string; domain?: string; type?: typeof record.type }>('/internal/dns/create', record)
   })
 
 export const deleteDnsRecords = createServerFn({ method: 'POST' })
@@ -80,5 +77,5 @@ export const deleteDnsRecords = createServerFn({ method: 'POST' })
     if (!isSameOriginForm(getRequest())) return { results: [], error: 'Запрос отклонён. Откройте раздел DNS-записей заново.' }
     if (!await getCurrentUser()) throw redirect({ to: '/login' })
     setResponseHeader('Cache-Control', 'private, no-store')
-    return deleteTimewebRecords(data)
+    return backendJson<DnsDeleteOutcome>('/internal/dns/delete', data)
   })

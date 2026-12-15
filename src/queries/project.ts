@@ -2,7 +2,6 @@ import { queryOptions } from '@tanstack/react-query'
 import { redirect } from '@tanstack/react-router'
 import { getDeploymentAccess } from '../services/projects/deploymentAccess'
 import { getProjectArchitecture } from '../services/projects/projectArchitecture'
-import { getProjectContainerDisk } from '../services/projects/projectContainerDisk'
 import { getProjectGit } from '../services/projects/projectGit'
 import { getProjectReleases } from '../services/projects/projectReleases'
 import { getProjectWebsiteMetrics } from '../services/projects/projectWebsiteMetrics'
@@ -37,13 +36,6 @@ export const projectGitQuery = (environment: string, project: string, selection?
 export const projectArchitectureQuery = (environment: Environment, project: string, path: string) => queryOptions({
   queryKey: ['project-architecture', environment, project, path],
   queryFn: ({ signal }) => getProjectArchitecture({ data: { environment, project }, signal }),
-  staleTime: 60_000,
-  retry: false,
-})
-
-export const projectContainerDiskQuery = (environment: Environment, project: string) => queryOptions({
-  queryKey: ['project-container-disk', environment, project],
-  queryFn: ({ signal }) => getProjectContainerDisk({ data: { environment, project }, signal }),
   staleTime: 60_000,
   retry: false,
 })

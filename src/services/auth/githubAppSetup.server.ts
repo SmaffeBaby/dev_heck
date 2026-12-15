@@ -1,3 +1,4 @@
+import { githubRequest as fetchGitHub } from '../backend/client.server'
 import { randomBytes } from 'node:crypto'
 import { deleteCookie, getCookie, getRequestUrl, setCookie, setResponseHeader } from '@tanstack/react-start/server'
 import { isSameOriginForm, sessionError, sessionRedirect } from '../../utils/shared/sessionForm.server'
@@ -80,7 +81,7 @@ export async function finishGitHubAppSetup(request: Request) {
     deleteCookie(setupCookie, { path: '/github/setup', secure: protocol === 'https:' })
     if (await githubAppConfiguration(user.id, origin)) return sessionRedirect('/account')
 
-    const response = await fetch(`https://api.github.com/app-manifests/${encodeURIComponent(code)}/conversions`, {
+    const response = await fetchGitHub(`https://api.github.com/app-manifests/${encodeURIComponent(code)}/conversions`, {
       method: 'POST',
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'dev-check' },
       redirect: 'error',

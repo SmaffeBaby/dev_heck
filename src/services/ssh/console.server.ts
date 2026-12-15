@@ -1,35 +1,17 @@
 import { defineWebSocketHandler } from 'nitro'
-import { Client, type ClientChannel } from 'ssh2'
+import WebSocket from 'ws'
+import { backendUrl, backendHeaders } from '../backend/client.server'
 import { authenticateWebSocket } from '../supabase/client.server'
-import { getInventoryConnection } from './inventoryConnection.server'
 
 const maxInput = 64 * 1024
 const maxBuffer = 1024 * 1024
-
-interface ConsoleSession {
-  client: Client
-  stream?: ClientChannel
-  timer: ReturnType<typeof setTimeout>
-  rows: number
-  cols: number
-}
-
-const sessions = new WeakMap<object, ConsoleSession>()
+const sessions = new WeakMap<object, WebSocket>()
 
 function disconnect(peer: object) {
   const session = sessions.get(peer)
   if (!session) return
   sessions.delete(peer)
-  clearTimeout(session.timer)
-  session.client.destroy()
-}
-
-function terminalSize(message: string) {
-  const match = /^(\d{1,3}),(\d{1,3})$/.exec(message)
-  if (!match) return
-  const rows = Number(match[1])
-  const cols = Number(match[2])
-  if (rows > 0 && rows <= 500 && cols > 0 && cols <= 500) return { rows, cols }
+  session.terminate()
 }
 
 export default defineWebSocketHandler({
@@ -58,71 +40,43 @@ export default defineWebSocketHandler({
   open(peer) {
     const { environment } = peer.context
     if (environment !== 'dev' && environment !== 'crm') return peer.close(1008)
+    const url = backendUrl(`/internal/console/${environment}`)
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+    const socket = new WebSocket(url, {
+      headers: Object.fromEntries(backendHeaders()), handshakeTimeout: 5000,
+      maxPayload: maxBuffer, perMessageDeflate: false,
+    })
+    sessions.set(peer, socket)
 
-    const client = new Client()
     function finish(code: number) {
       if (!sessions.has(peer)) return
       disconnect(peer)
       peer.close(code)
     }
-    const session: ConsoleSession = { client, rows: 24, cols: 80, timer: setTimeout(() => finish(1011), 15_000) }
-    sessions.set(peer, session)
-    client.on('error', () => finish(1011))
-    client.once('close', () => finish(session.stream ? 1000 : 1011))
-    client.once('ready', () => {
-      client.shell({ term: 'xterm-256color', rows: session.rows, cols: session.cols }, (error, stream) => {
-        if (!sessions.has(peer)) return
-        if (error) return finish(1011)
-        session.stream = stream
-        clearTimeout(session.timer)
-        stream.on('error', () => finish(1011))
-        stream.once('close', () => finish(1000))
-        stream.setWindow(session.rows, session.cols, 0, 0)
-        peer.send('ready')
 
-        function forward(data: Buffer) {
-          peer.send(data)
-          if (peer.bufferedAmount > maxBuffer) {
-            stream.pause()
-            stream.stderr.pause()
-          }
-        }
-        stream.on('data', forward)
-        stream.stderr.on('data', forward)
-      })
+    socket.on('message', (data, binary) => {
+      const payload = Array.isArray(data) ? Buffer.concat(data) : Buffer.isBuffer(data) ? data : Buffer.from(data)
+      peer.send(binary ? payload : payload.toString('utf8'))
+      if (peer.bufferedAmount > maxBuffer) socket.pause()
     })
-    try {
-      client.connect({ ...getInventoryConnection(environment), keepaliveInterval: 30_000 })
-    } catch {
-      finish(1011)
-    }
+    socket.once('error', () => finish(1011))
+    socket.once('close', code => finish(code === 1000 || code === 1009 ? code : 1011))
   },
 
   message(peer, message) {
-    const session = sessions.get(peer)
-    if (!session) return
-    if (typeof message.rawData === 'string') {
-      const size = terminalSize(message.rawData)
-      if (size) {
-        Object.assign(session, size)
-        session.stream?.setWindow(size.rows, size.cols, 0, 0)
-      }
-      return
-    }
-
-    const data = message.uint8Array()
-    if (!session.stream) return
-    if (data.byteLength > maxInput || session.stream.writableLength + data.byteLength > maxBuffer) {
+    const socket = sessions.get(peer)
+    if (!socket || socket.readyState !== WebSocket.OPEN) return
+    const data = typeof message.rawData === 'string' ? message.rawData : message.uint8Array()
+    const size = Buffer.byteLength(data)
+    if (size > maxInput || socket.bufferedAmount + size > maxBuffer) {
       disconnect(peer)
       return peer.close(1009)
     }
-    session.stream.write(data)
+    socket.send(data)
   },
 
   drain(peer) {
-    const stream = sessions.get(peer)?.stream
-    stream?.resume()
-    stream?.stderr.resume()
+    sessions.get(peer)?.resume()
   },
   close: disconnect,
   error: disconnect,

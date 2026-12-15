@@ -1,8 +1,6 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
-import { link, mkdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
+import { backendJson } from '../backend/client.server'
 
-const directory = process.env.GITHUB_APP_STORE ?? '.data/github'
 const callbackPath = '/github/callback'
 
 interface GitHubAppCredentials {
@@ -42,76 +40,32 @@ export function openGitHubPayload<T>(key: Buffer, context: string, value: string
   return JSON.parse(Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString())
 }
 
-function missing(error: unknown) {
-  return (error as NodeJS.ErrnoException).code === 'ENOENT'
-}
-
-async function createPrivateFile(path: string, contents: string | Buffer) {
-  await mkdir(directory, { recursive: true, mode: 0o700 })
-  const temporary = `${path}.${randomBytes(12).toString('hex')}.tmp`
-  await writeFile(temporary, contents, { flag: 'wx', mode: 0o600 })
-  try {
-    await link(temporary, path)
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-  } finally {
-    await unlink(temporary)
-  }
-}
-
 export async function readGitHubStoreKey() {
-  const path = join(directory, 'key')
-  try {
-    return await readFile(path)
-  } catch (error) {
-    if (!missing(error)) throw error
-    await createPrivateFile(path, randomBytes(32))
-    return readFile(path)
-  }
-}
-
-function credentialPath(userId: string, origin: string) {
-  const scope = createHash('sha256').update(JSON.stringify([userId, origin])).digest('hex')
-  return join(directory, scope)
+  const key = await backendJson<string>('/internal/github-store/key')
+  return Buffer.from(key, 'base64url')
 }
 
 export async function saveGitHubApp(userId: string, origin: string, credentials: GitHubAppCredentials) {
-  const path = credentialPath(userId, origin)
-  const key = await readGitHubStoreKey()
-  await createPrivateFile(path, sealGitHubPayload(key, path, credentials))
+  await backendJson<null>('/internal/github-store/write', { userId, origin, value: credentials })
 }
 
 export async function withGitHubAccount<T>(
   userId: string, origin: string, clientId: string,
   run: (account: GitHubAccountRecord | null | undefined, save: (account: GitHubAccountRecord | null) => Promise<void>) => Promise<T>,
 ) {
-  const scope = createHash('sha256').update(JSON.stringify([userId, origin, clientId])).digest('hex')
-  const path = join(directory, `account-${scope}`)
-  const pending = (accountOperations.get(path) ?? Promise.resolve()).catch(() => undefined).then(async () => {
-    let account: GitHubAccountRecord | null | undefined
-    try {
-      const encrypted = await readFile(path, 'utf8')
-      account = openGitHubPayload<{ account: GitHubAccountRecord | null }>(await readGitHubStoreKey(), path, encrypted).account
-    } catch (error) {
-      if (!missing(error)) throw error
-    }
-
-    return run(account, async next => {
-      const encrypted = sealGitHubPayload(await readGitHubStoreKey(), path, { account: next })
-      const temporary = `${path}.${randomBytes(12).toString('hex')}.tmp`
-      await writeFile(temporary, encrypted, { flag: 'wx', mode: 0o600 })
-      try {
-        await rename(temporary, path)
-      } finally {
-        await rm(temporary, { force: true })
-      }
+  const scope = { userId, origin, clientId }
+  const key = JSON.stringify(scope)
+  const pending = (accountOperations.get(key) ?? Promise.resolve()).catch(() => undefined).then(async () => {
+    const stored = await backendJson<{ exists: boolean; value?: GitHubAccountRecord | null }>('/internal/github-store/read', scope)
+    return run(stored.exists ? stored.value : undefined, async value => {
+      await backendJson<null>('/internal/github-store/write', { ...scope, value })
     })
   })
-  accountOperations.set(path, pending)
+  accountOperations.set(key, pending)
   try {
     return await pending
   } finally {
-    if (accountOperations.get(path) === pending) accountOperations.delete(path)
+    if (accountOperations.get(key) === pending) accountOperations.delete(key)
   }
 }
 
@@ -124,13 +78,8 @@ export async function githubAppConfiguration(userId: string, origin: string) {
   if (clientId && secret && environmentCallback?.href === callback.href) {
     return { clientId, secret, callback, slug: process.env.GITHUB_APP_SLUG?.trim() }
   }
-  const path = credentialPath(userId, origin)
-  try {
-    const encrypted = await readFile(path, 'utf8')
-    const key = await readGitHubStoreKey()
-    return { ...openGitHubPayload<GitHubAppCredentials>(key, path, encrypted), callback }
-  } catch (error) {
-    if (missing(error)) return null
-    throw error
-  }
+  const stored = await backendJson<{ exists: boolean; value?: GitHubAppCredentials }>(
+    '/internal/github-store/read', { userId, origin },
+  )
+  return stored.exists && stored.value ? { ...stored.value, callback } : null
 }

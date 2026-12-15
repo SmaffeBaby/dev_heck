@@ -1,3 +1,4 @@
+import { githubRequest as fetchGitHub } from '../backend/client.server'
 import type { GitHubAccountRecord } from './githubAppStore.server'
 
 const refreshWindow = 60_000
@@ -22,7 +23,7 @@ function expiration(value: unknown, now: number) {
 }
 
 export async function exchangeGitHubTokens(parameters: Record<string, string>) {
-  const response = await fetch('https://github.com/login/oauth/access_token', {
+  const response = await fetchGitHub('https://github.com/login/oauth/access_token', {
     method: 'POST',
     headers: { Accept: 'application/json' },
     body: new URLSearchParams(parameters),

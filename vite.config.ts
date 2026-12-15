@@ -19,6 +19,5 @@ export default defineConfig({
       `/${service}/v1/**`, { target: supabase, changeOrigin: true, ws: service === 'realtime' },
     ])) : undefined,
     handlers: [{ route: '/api/console/:environment', handler: './src/services/ssh/console.server.ts' }],
-    plugins: ['./src/services/inventory/machineHistory.plugin.ts', './src/services/projects/projectPublication.plugin.ts'],
   }), react()],
 })

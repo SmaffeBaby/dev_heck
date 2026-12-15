@@ -11,7 +11,7 @@ export const dashboardQuery = queryOptions({
     const data = query.state.data
     if (data?.updating) return 3000
     if (query.state.status === 'error' || data?.inventory.hosts.some(host => !host.available)) return 20_000
-    return false
+    return 60_000
   },
   gcTime: 10 * 60_000,
 })
@@ -20,6 +20,7 @@ export const dashboardStorageQuery = queryOptions({
   queryKey: ['dashboard-storage'],
   queryFn: ({ signal }) => getDashboardStorage({ signal }),
   staleTime: 60_000,
+  refetchInterval: 60_000,
 })
 
 export const dashboardProjectMetadataQuery = queryOptions({

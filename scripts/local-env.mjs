@@ -52,6 +52,11 @@ for (const [name, fallback] of Object.entries(defaults)) {
 }
 if (contents !== original) writeFileSync(localEnv, contents, { mode: 0o600 })
 
+const metricsCredential = status.SECRET_KEY
+  ? `SUPABASE_SECRET_KEY=${status.SECRET_KEY}`
+  : `SUPABASE_SERVICE_ROLE_KEY=${status.SERVICE_ROLE_KEY}`
+writeFileSync('.env.supabase-backend.local', `${metricsCredential}\n`, { mode: 0o600 })
+
 const studio = {
   SUPABASE_PUBLIC_URL: status.API_URL,
   SUPABASE_ANON_KEY: status.ANON_KEY,

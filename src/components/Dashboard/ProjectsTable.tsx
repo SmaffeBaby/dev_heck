@@ -1,8 +1,7 @@
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight, ExternalLink, FolderOpen, Plus, Search } from 'lucide-react'
 import { dashboardProjectMetadataQuery } from '../../queries/dashboard'
-import { projectContainerDiskQuery } from '../../queries/project'
 import type { CertificateCheck, Host, Project } from '../../types/shared/inventory'
 import type { Sort } from '../../utils/Dashboard/projectList'
 import { projectWebsite } from '../../utils/Dashboard/projectWebsite'
@@ -23,22 +22,16 @@ interface Props {
 
 function ProjectGroupTotals({ host }: { host: Host }) {
   const measuredProjects = host.projects.filter(project => project.diskBytes !== null)
-  const measurements = useQueries({
-    queries: measuredProjects.map(project => projectContainerDiskQuery(host.id, project.name)),
-  })
   const allDirectoriesMeasured = measuredProjects.length === host.projects.length
   const directoriesPartial = !allDirectoriesMeasured || measuredProjects.some(project => project.diskPartial)
   const directoryBytes = measuredProjects.reduce((sum, project) => sum + (project.diskBytes ?? 0), 0)
-  const loading = allDirectoriesMeasured && measurements.some(result => result.isPending)
-  const complete = allDirectoriesMeasured && measurements.every(result => result.data !== undefined)
-  const containerBytes = measurements.reduce((sum, result) => sum + (result.data ?? 0), 0)
+  const complete = allDirectoriesMeasured && measuredProjects.every(project => project.containerDiskBytes != null)
+  const containerBytes = measuredProjects.reduce((sum, project) => sum + (project.containerDiskBytes ?? 0), 0)
   const total = complete ? directoryBytes + containerBytes : null
   const approximate = total !== null && (containerBytes > 0 || directoriesPartial)
   const tooltip = complete
     ? 'Сумма по всем проектам сервера. Общие образы и слои могут учитываться повторно. Внешние тома и кэш сборки исключены.'
-    : loading
-      ? 'Измеряем размер контейнеров…'
-      : 'Общий размер недоступен. Часть проектов не удалось измерить.'
+    : 'Общий размер недоступен. Для части проектов нет сохранённого замера.'
 
   const containers = new Map(host.projects.flatMap(project =>
     project.services.map(service => [service.name, service] as const),
@@ -57,7 +50,7 @@ function ProjectGroupTotals({ host }: { host: Host }) {
       <td className="numeric" title={tooltip}>
         <span className="project-disk-number">
           <span>{directoriesPartial && measuredProjects.length > 0 ? '≥ ' : ''}{bytes(measuredProjects.length ? directoryBytes : null)}</span>
-          <span>/ {approximate ? '≈ ' : ''}{loading ? '…' : bytes(total)}</span>
+          <span>/ {approximate ? '≈ ' : ''}{bytes(total)}</span>
         </span>
       </td>
       <td>
@@ -118,7 +111,7 @@ export function ProjectsTable({ groups, certificates, canCreate, visibleCount, q
                         <small className="project-path">{project.path}</small>
                       </div>
                     </th>
-                    <td className="numeric"><ProjectDiskSize project={project} environment={host.id} /></td>
+                    <td className="numeric"><ProjectDiskSize project={project} /></td>
                     <td><span className="numeric" title={project.memoryPartial ? 'Получена память части контейнеров' : undefined}>{project.memoryPartial ? '≥ ' : ''}{bytes(project.memoryBytes)}</span>{project.services.length > 0 && <small className="service-count">Контейнеров: {project.services.length}</small>}</td>
                   </tr>
                 )

@@ -165,31 +165,8 @@ def container_cpu(containers, password):
 
 
 def container_disk_bytes(containers, password):
-    if not containers:
-        return 0
-    sizes = docker(['inspect', '--type', 'container', '--size', '--format', '{{.Id}}\t{{.Image}}\t{{json .SizeRw}}',
-                    *containers], password, timeout=16)
-    if sizes.returncode:
-        raise RuntimeError('Размер контейнеров недоступен.')
-    writable = {}
-    image_ids = set()
-    for line in sizes.stdout.splitlines():
-        container_id, image_id, size = line.split('\t')
-        writable[container_id] = int(size)
-        image_ids.add(image_id)
-    if writable.keys() != containers.keys() or any(size < 0 for size in writable.values()):
-        raise RuntimeError('Размер контейнеров недоступен.')
-
-    images = docker(['image', 'inspect', '--format', '{{.Id}}\t{{.Size}}', *sorted(image_ids)], password)
-    if images.returncode:
-        raise RuntimeError('Размер образов недоступен.')
-    image_sizes = {}
-    for line in images.stdout.splitlines():
-        image_id, size = line.split('\t')
-        image_sizes[image_id] = int(size)
-    if image_sizes.keys() != image_ids or any(size < 0 for size in image_sizes.values()):
-        raise RuntimeError('Размер образов недоступен.')
-    return sum(writable.values()) + sum(image_sizes.values())
+    writable, images = measure_container_disks(containers, lambda args, timeout: docker(args, password, timeout))
+    return total_container_disk(containers, writable, images)
 
 
 def change_container(container, action, password):

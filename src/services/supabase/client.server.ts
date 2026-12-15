@@ -1,5 +1,6 @@
 import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr'
 import { getCookies, getRequestProtocol, setCookie, setResponseHeader } from '@tanstack/react-start/server'
+import { supabaseAuthFetch } from '../backend/client.server'
 import { getSupabaseConfig, getSupabaseSessionCookie } from './config'
 
 export function getSupabaseServerConfig() {
@@ -15,6 +16,7 @@ export function createSupabaseServerClient() {
   const { url, publishableKey } = getSupabaseServerConfig()
 
   return createServerClient(url, publishableKey, {
+    global: { fetch: supabaseAuthFetch },
     cookieOptions: {
       name: getSupabaseSessionCookie(),
       httpOnly: true,
@@ -38,6 +40,7 @@ export function createSupabaseServerClient() {
 export async function authenticateWebSocket(request: Request, secure: boolean, headers: Headers) {
   const { url, publishableKey } = getSupabaseServerConfig()
   const client = createServerClient(url, publishableKey, {
+    global: { fetch: supabaseAuthFetch },
     cookieOptions: { name: getSupabaseSessionCookie(), httpOnly: true, secure, sameSite: 'lax' },
     cookies: {
       getAll: () => parseCookieHeader(request.headers.get('Cookie') ?? '')

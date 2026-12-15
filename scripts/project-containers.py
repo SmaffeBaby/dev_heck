@@ -54,3 +54,35 @@ def parse_container_metadata(output):
         containers[name.lstrip('/')] = {'id': container_id, 'labels': labels or {}, 'ports': ports or {},
                                         'mounts': mounts or [], 'startedAt': started[0] if started else None}
     return containers
+
+
+def measure_container_disks(ids, docker):
+    if not ids:
+        return {}, {}
+    sizes = docker(['inspect', '--type', 'container', '--size', '--format',
+                    '{{.Id}}\t{{.Image}}\t{{json .SizeRw}}', *sorted(ids)], 16)
+    if sizes.returncode:
+        raise RuntimeError('Размер контейнеров недоступен.')
+    containers = {}
+    for line in sizes.stdout.splitlines():
+        container_id, image_id, size = line.split('\t')
+        containers[container_id] = (image_id, int(size))
+    if containers.keys() != set(ids) or any(size < 0 for _, size in containers.values()):
+        raise RuntimeError('Размер контейнеров недоступен.')
+
+    image_ids = {image_id for image_id, _ in containers.values()}
+    images = docker(['image', 'inspect', '--format', '{{.Id}}\t{{.Size}}', *sorted(image_ids)], 9)
+    if images.returncode:
+        raise RuntimeError('Размер образов недоступен.')
+    image_sizes = {}
+    for line in images.stdout.splitlines():
+        image_id, size = line.split('\t')
+        image_sizes[image_id] = int(size)
+    if image_sizes.keys() != image_ids or any(size < 0 for size in image_sizes.values()):
+        raise RuntimeError('Размер образов недоступен.')
+    return containers, image_sizes
+
+
+def total_container_disk(ids, containers, image_sizes):
+    sizes = [containers[container_id] for container_id in ids]
+    return sum(size for _, size in sizes) + sum(image_sizes[image] for image in {image for image, _ in sizes})

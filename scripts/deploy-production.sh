@@ -42,6 +42,9 @@ activate() {
     if [[ -f $directory/compose.website-metrics.yaml ]]; then
         flags+=(-f compose.website-metrics.yaml)
     fi
+    if [[ -f $directory/compose.production-cache.yaml ]]; then
+        flags+=(-f compose.production-cache.yaml)
+    fi
     (cd "$directory" && docker compose --env-file .env.production "${flags[@]}" \
         up -d --no-build --wait --wait-timeout 120)
 }
@@ -86,8 +89,14 @@ fi
     if [[ -f compose.website-metrics.yaml ]]; then
         flags+=(-f compose.website-metrics.yaml)
     fi
+    if [[ -f compose.production-cache.yaml ]]; then
+        flags+=(-f compose.production-cache.yaml)
+    fi
     docker compose --env-file .env.production "${flags[@]}" config --quiet
     docker compose --env-file .env.production "${flags[@]}" build
+    if [[ -f compose.production-cache.yaml ]]; then
+        docker compose --env-file .env.production "${flags[@]}" pull redis
+    fi
 )
 
 if activate "$release" && switch_current "releases/$sha" && health; then

@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react'
 import { dashboardStorageQuery } from '../../queries/dashboard'
 import type { Disk, DiskStorage, Host, StorageCategory } from '../../types/shared/inventory'
 import { bytes } from '../../utils/shared/formatBytes'
+import { DashboardSectionLoading } from './DashboardLoading'
 
 const labels: Record<StorageCategory, string> = {
   project: 'Каталог проекта',
@@ -67,7 +68,7 @@ export function StorageBreakdown({ hosts, usedBytes }: { hosts: Host[]; usedByte
   return (
     <section className="dash-section storage-section" aria-labelledby="storage-title">
       <h2 id="storage-title">Что занимает место</h2>
-      {isPending ? <p className="projects-panel storage-note" role="status">Сканируем диски и резервные копии…</p> : (
+      {isPending ? <DashboardSectionLoading title="Загружаем сводку по дискам" detail="Использование томов, резервные копии и данные Docker" /> : (
         <>
           <div className="projects-panel">
             <div className="project-toolbar storage-toolbar">

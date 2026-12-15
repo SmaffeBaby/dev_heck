@@ -1,13 +1,24 @@
-FROM node:24-alpine AS dependencies
+FROM rust:bookworm AS rust-build
+WORKDIR /build/backend
+COPY backend/Cargo.toml backend/Cargo.lock backend/magnat-ca.crt ./
+COPY backend/src ./src
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/build/backend/target,sharing=locked \
+    cargo build --locked --release && cp target/release/dev-check-backend /usr/local/bin/dev-check-backend
+
+FROM node:24-bookworm-slim AS dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 
 FROM dependencies AS development
+COPY --from=rust-build /usr/local/bin/dev-check-backend /usr/local/bin/
 COPY vite.config.ts tsconfig.json ./
 COPY src ./src
 COPY scripts ./scripts
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--strictPort"]
+CMD ["node", "scripts/with-backend.mjs", "npm", "run", "dev", "--", "--host", "0.0.0.0", "--strictPort"]
 
 FROM dependencies AS build
 COPY . .
@@ -15,15 +26,23 @@ ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_PUBLISHABLE_KEY
 RUN npm run build
 
-FROM node:24-alpine AS backend
+FROM node:24-bookworm-slim AS backend
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_PUBLISHABLE_KEY
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 \
+    MACHINE_HISTORY_FILE=/app/data/machine-history.json GITHUB_APP_STORE=/app/data/github \
+    VITE_SUPABASE_URL=$VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY=$VITE_SUPABASE_PUBLISHABLE_KEY
+COPY --from=rust-build /usr/local/bin/dev-check-backend /usr/local/bin/
 COPY --from=build --chown=node:node /app/.output ./.output
+COPY --from=build --chown=node:node /app/scripts/with-backend.mjs ./scripts/
 COPY --from=build --chown=node:node /app/scripts/*.py ./scripts/
 RUN mkdir /app/data && chown node:node /app/data
 USER node
 EXPOSE 3000
-CMD ["node", ".output/server/index.mjs"]
+CMD ["node", "scripts/with-backend.mjs", "node", ".output/server/index.mjs"]
 
 FROM nginx:alpine AS frontend
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
@@ -36,10 +55,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=dependencies /app/node_modules/playwright-core ./node_modules/playwright-core
 COPY scripts/website-browser.mjs scripts/website-browser-proxy.mjs ./scripts/
-COPY src/services/inventory/magnatCa.server.ts /tmp/magnat-ca.ts
-RUN sed -n '/^-----BEGIN CERTIFICATE-----$/,/^-----END CERTIFICATE-----$/p' /tmp/magnat-ca.ts \
-        > /usr/local/share/ca-certificates/dev-check-magnat.crt \
-    && rm /tmp/magnat-ca.ts
+COPY backend/magnat-ca.crt /usr/local/share/ca-certificates/dev-check-magnat.crt
 ENV WEBSITE_BROWSER_EXECUTABLE=/usr/bin/chromium HOME=/tmp
 USER node
 EXPOSE 3011

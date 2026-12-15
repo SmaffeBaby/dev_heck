@@ -262,18 +262,12 @@ def project(path, container_rows, releases):
             for section, dependency in dependencies:
                 source['sections'].add(section)
                 source['packages'].add(dependency)
-    sizes = run(['nice', '-n', '15', 'du', '-x', '-B1', '--max-depth=1', '-0', '--', str(path)], elevated, 18)
-    disk = {}
-    for line in sizes.stdout.split('\0'):
-        size, sep, name = line.partition('\t')
-        if sep and size.isdecimal():
-            disk[name] = int(size)
     components = []
     for child in sorted({file.parent for file in files if file.parent.parent == path}):
         child_files = [file for file in files if file.parent == child]
         if {file.name for file in child_files} <= COMPOSE_FILES | {'Dockerfile'}:
             continue
-        components.append({'name': child.name, 'path': str(child), 'diskBytes': disk.get(str(child)),
+        components.append({'name': child.name, 'path': str(child), 'diskBytes': None,
                            'stack': sorted({tag for file in child_files for tag in files[file]})})
 
     roots = project_roots(path)
@@ -299,9 +293,9 @@ def project(path, container_rows, releases):
     memory = None if container_rows is None or (services and not available) else sum(available)
     preview = path / 'index.html'
     return {'name': project_name, 'path': str(path),
-            'managedDeployment': release is not None, 'diskBytes': disk.get(str(path)),
+            'managedDeployment': release is not None, 'diskBytes': None,
             'hasPreview': GROUP == 'dev' and not preview.is_symlink() and preview.is_file(),
-            'diskPartial': sizes.returncode != 0 and str(path) in disk,
+            'diskPartial': False,
             'memoryBytes': memory, 'memoryPartial': memory is not None and len(available) != len(services),
             'stack': sorted(evidence),
             'technologySources': {tag: {kind: sorted(values) for kind, values in sources.items() if values or kind in {'manifests', 'containers'}}
@@ -319,16 +313,76 @@ def volumes():
     return sorted(disks, key=lambda row: row['path'])
 
 
-def collect(storage_only=False):
+def directory_disk(path):
+    elevated = not os.access(path, os.R_OK | os.X_OK)
+    args = ['nice', '-n', '15', 'du', '-x', '-B1', '--max-depth=1', '-0', '--', str(path)]
+    sizes = run(args, elevated, 18)
+    # A readable project can still contain directories owned by containers.
+    if sizes.returncode and not elevated and 'Permission denied' in (sizes.stderr or ''):
+        complete = run(args, True, 18)
+        if complete.returncode == 0:
+            sizes = complete
+    disk = {}
+    for line in sizes.stdout.split('\0'):
+        size, sep, name = line.partition('\t')
+        if sep and size.isdecimal():
+            disk[name] = int(size)
+    root_size = disk.pop(str(path), None)
+    if root_size is None:
+        return None
+    return {'bytes': root_size, 'partial': sizes.returncode != 0, 'components': disk}
+
+
+def project_container_disks(paths):
+    args = ['docker', 'ps', '-a', '--quiet', '--no-trunc']
+    listing = run(args)
+    elevated = listing.returncode != 0
+    if elevated:
+        listing = run(args, True)
+    if listing.returncode:
+        return {}
+    ids = listing.stdout.split()
+    if not ids:
+        return dict.fromkeys(paths, 0)
+    inspected = run(['docker', 'inspect', '--type', 'container', '--format', CONTAINER_METADATA_FORMAT, *ids], elevated)
+    if inspected.returncode:
+        return {}
+    metadata = parse_container_metadata(inspected.stdout)
+    if {container['id'] for container in metadata.values()} != set(ids):
+        return {}
+    roots = {path: project_roots(path) for path in paths}
+    selected = {path: {container['id'] for container in metadata.values()
+                      if container_belongs_to_project(container, project_roots_for_path)}
+                for path, project_roots_for_path in roots.items()}
+    try:
+        sizes, images = measure_container_disks(set().union(*selected.values()),
+                                                lambda args, timeout: run(['docker', *args], elevated, timeout))
+    except (RuntimeError, ValueError):
+        return {path: 0 for path, ids in selected.items() if not ids}
+    return {path: total_container_disk(ids, sizes, images) for path, ids in selected.items()}
+
+
+def project_disks(paths, releases):
+    actual_paths = [releases.get(path.name, path) for path in paths]
+    container_sizes = project_container_disks(actual_paths)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        directories = list(pool.map(directory_disk, actual_paths))
+    return {str(path): {'directory': directory, 'containerBytes': container_sizes.get(path)}
+            for path, directory in zip(actual_paths, directories)}
+
+
+def collect(mode):
     root = HOME / ('dev-projects' if GROUP == 'dev' else 'magnat')
     paths = sorted(path for path in root.iterdir() if path.is_dir() and not path.is_symlink()
                    and not path.name.startswith('.')) if GROUP == 'dev' else [root]
-    disks = volumes()
-    if storage_only:
-        return storage_inventory(disks, paths, root, PASSWORD)
+    if mode == 'storage':
+        return storage_inventory(volumes(), paths, root, PASSWORD)
     release = dev_check_release(GROUP, 'dev-check')
     releases = {'dev-check': release} if release else {}
     project_paths = sorted(set(paths) | {root / name for name in releases})
+    if mode == 'project-disks':
+        return project_disks(project_paths, releases)
+    disks = volumes()
     rows, docker_ports_available = runtime()
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         projects = list(pool.map(lambda path: project(path, rows, releases), project_paths))
@@ -337,4 +391,4 @@ def collect(storage_only=False):
             'dockerPortsAvailable': docker_ports_available, 'projects': projects}
 
 
-print(json.dumps(collect(storage_only=sys.argv[2:] == ['storage']), ensure_ascii=True))
+print(json.dumps(collect(sys.argv[2] if len(sys.argv) > 2 else None), ensure_ascii=True))

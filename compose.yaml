@@ -8,6 +8,9 @@ x-app-build: &app-build
 
 x-app-runtime: &app-runtime
   env_file:
+    - path: .env.supabase-backend.local
+      required: false
+      format: raw
     - path: .env.server-inventory.local
       required: false
       format: raw
@@ -15,13 +18,20 @@ x-app-runtime: &app-runtime
     VITE_SUPABASE_URL: /supabase
     VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY}
     SUPABASE_INTERNAL_URL: http://api.supabase.internal:8000
+    REDIS_URL: redis://redis:6379/0
     MACHINE_HISTORY_FILE: /app/data/machine-history.json
     GITHUB_APP_STORE: /app/data/github
   networks:
     - default
     - supabase
+    - metrics-cache
 
 services:
+  redis:
+    extends:
+      file: compose.production-cache.yaml
+      service: redis
+
   website-browser:
     extends:
       file: compose.website-metrics.yaml
@@ -31,10 +41,15 @@ services:
     <<: *app-runtime
     profiles: [development]
     depends_on:
-      - website-browser
+      website-browser:
+        condition: service_started
+      redis:
+        condition: service_healthy
     environment:
       <<: *app-environment
       VITE_SUPABASE_URL: /
+      REDIS_URL: redis://redis:6379/1
+      DEV_CHECK_METRICS_SCOPE: development
       MACHINE_HISTORY_FILE: /var/lib/dev-check/machine-history.json
       GITHUB_APP_STORE: /var/lib/dev-check/github
     build:
@@ -62,6 +77,9 @@ services:
           path: ./vite.config.ts
         - action: rebuild
           path: ./tsconfig.json
+        - action: rebuild
+          path: ./backend
+          ignore: [target/]
         - action: rebuild
           path: ./Dockerfile
 
@@ -102,6 +120,9 @@ services:
     build:
       <<: *app-build
       target: backend
+    depends_on:
+      redis:
+        condition: service_healthy
     volumes:
       - machine-history:/app/data
     healthcheck:
@@ -179,6 +200,11 @@ services:
     restart: unless-stopped
 
 networks:
+  metrics-cache:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${DEV_CHECK_CACHE_SUBNET:-10.250.246.0/28}
   supabase:
     external: true
     name: supabase_network_dev-check

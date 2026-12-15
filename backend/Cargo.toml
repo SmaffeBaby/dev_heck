@@ -1,0 +1,22 @@
+[package]
+name = "dev-check-backend"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axum = { version = "0.8", features = ["ws"] }
+base64 = "0.22"
+futures-util = "0.3"
+openssl = "0.10"
+redis = { version = "1.8", default-features = false, features = ["tokio-comp", "script", "connection-manager"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+russh = { version = "0.66", default-features = false, features = ["ring", "rsa", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh"] }
+scraper = "0.29.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+time = { version = "0.3", features = ["formatting"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-openssl = "0.6"
+tracing = "0.1"
+tracing-subscriber = "0.3"

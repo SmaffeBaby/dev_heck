@@ -12,3 +12,5 @@ public/assets/monaco/
 supabase/.branches/
 supabase/.temp/
 .data/
+
+/backend/target/
