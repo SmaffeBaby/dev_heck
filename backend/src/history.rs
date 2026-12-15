@@ -16,13 +16,14 @@ use tokio::{
 };
 
 use crate::{
-    BoxError,
+    App, BoxError,
+    project_history::Reading,
     remote::{Environment, Remote, Script},
     timestamp_ms, unavailable,
 };
 
 const SAMPLE_INTERVAL: i64 = 60_000;
-const WINDOW: i64 = 24 * 60 * 60_000;
+pub const WINDOW: i64 = 24 * 60 * 60_000;
 const MAX_SAMPLES: usize = ((WINDOW / SAMPLE_INTERVAL + 1) as usize) * Environment::ALL.len();
 
 #[derive(Clone)]
@@ -42,14 +43,14 @@ impl History {
         Self(Arc::new(path))
     }
 
-    pub fn spawn(&self, remote: Remote) -> JoinHandle<()> {
+    pub fn spawn(&self, app: App) -> JoinHandle<()> {
         let history = self.clone();
         tokio::spawn(async move {
             let mut ticks = interval(Duration::from_millis(SAMPLE_INTERVAL as u64));
             ticks.set_missed_tick_behavior(MissedTickBehavior::Skip);
             loop {
                 ticks.tick().await;
-                if let Err(error) = history.collect(&remote).await {
+                if let Err(error) = history.collect(&app).await {
                     tracing::warn!(%error, "machine history collection failed");
                 }
             }
@@ -67,7 +68,7 @@ impl History {
         Ok(history)
     }
 
-    async fn collect(&self, remote: &Remote) -> Result<(), BoxError> {
+    async fn collect(&self, app: &App) -> Result<(), BoxError> {
         let now = timestamp_ms();
         let is_recent = |history: &[Sample]| {
             history
@@ -77,7 +78,18 @@ impl History {
         if is_recent(&self.read(now).await?) {
             return Ok(());
         }
-        let samples = join_all(Environment::ALL.map(|id| sample(remote, id, now))).await;
+        let samples = join_all(
+            Environment::ALL.map(|id| sample(&app.remote, id, now, app.project_history.enabled())),
+        )
+        .await;
+        let (samples, projects): (Vec<_>, Vec<_>) = samples.into_iter().unzip();
+        if let Err(error) = app
+            .project_history
+            .record(app, now, projects.into_iter().flatten().collect())
+            .await
+        {
+            tracing::warn!(%error, "project history collection could not be saved");
+        }
         let mut history = self.read(now).await?;
         if is_recent(&history) {
             return Ok(());
@@ -110,23 +122,55 @@ impl History {
     }
 }
 
-async fn sample(remote: &Remote, id: Environment, time: i64) -> Sample {
-    let values = remote
-        .json(id, Script::Metrics, &[], 5, false)
-        .await
-        .unwrap_or_default();
+async fn sample(
+    remote: &Remote,
+    id: Environment,
+    time: i64,
+    projects_enabled: bool,
+) -> (Sample, Option<Reading>) {
+    let combined = if projects_enabled {
+        match remote
+            .json(id, Script::Inventory, &[id.as_str(), "history"], 33, true)
+            .await
+        {
+            Ok(values) => Some(values),
+            Err(error) => {
+                tracing::debug!(%error, host=id.as_str(), "project load collection failed");
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let values = match combined {
+        Some(values) => values,
+        None => remote
+            .json(id, Script::Metrics, &[], 5, false)
+            .await
+            .unwrap_or_default(),
+    };
+    let projects = values["projectLoad"]
+        .as_object()
+        .cloned()
+        .map(|projects| Reading {
+            environment: id,
+            projects,
+        });
     let total = values["memory"]["totalBytes"]
         .as_f64()
         .filter(|total| *total > 0.0);
     let used = values["memory"]["usedBytes"].as_f64();
-    Sample {
-        id,
-        time,
-        cpu_percent: values["cpuPercent"].as_f64(),
-        ram_percent: used
-            .zip(total)
-            .map(|(used, total)| (100.0 * used / total).clamp(0.0, 100.0)),
-    }
+    (
+        Sample {
+            id,
+            time,
+            cpu_percent: values["cpuPercent"].as_f64(),
+            ram_percent: used
+                .zip(total)
+                .map(|(used, total)| (100.0 * used / total).clamp(0.0, 100.0)),
+        },
+        projects,
+    )
 }
 
 pub async fn read(Extension(history): Extension<History>) -> Result<Json<Vec<Sample>>, StatusCode> {

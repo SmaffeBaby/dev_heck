@@ -2,10 +2,12 @@ import { queryOptions } from '@tanstack/react-query'
 import { redirect } from '@tanstack/react-router'
 import { getDeploymentAccess } from '../services/projects/deploymentAccess'
 import { getProjectArchitecture } from '../services/projects/projectArchitecture'
+import { getProjectHistory } from '../services/projects/projectHistory'
 import { getProjectGit } from '../services/projects/projectGit'
 import { getProjectReleases } from '../services/projects/projectReleases'
 import { getProjectWebsiteMetrics } from '../services/projects/projectWebsiteMetrics'
 import type { Environment } from '../types/shared/inventory'
+import { machineSampleInterval } from '../types/shared/machineHistory'
 import type { GitBranchSelection } from '../types/shared/projectGit'
 import type { ProjectContainer } from '../types/shared/containerActions'
 
@@ -53,4 +55,11 @@ export const projectWebsiteMetricsQuery = (environment: Environment, project: st
   enabled: false,
   retry: false,
   gcTime: 15 * 60_000,
+})
+
+export const projectHistoryQuery = (environment: Environment, project: string) => queryOptions({
+  queryKey: ['project-history', environment, project],
+  queryFn: ({ signal }) => getProjectHistory({ data: { environment, project }, signal }),
+  staleTime: machineSampleInterval / 2,
+  refetchInterval: machineSampleInterval / 2,
 })

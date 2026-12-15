@@ -1,10 +1,14 @@
 import { FolderOpen, HardDrive, MemoryStick } from 'lucide-react'
+import { lazy, Suspense } from 'react'
 import type { Environment, Project } from '../../types/shared/inventory'
 import { bytes } from '../../utils/shared/formatBytes'
+import { MachineHistoryLoading } from '../Dashboard/DashboardLoading'
 import { DockerIcon } from '../shared/DockerIcon'
 import { ProjectArchitecturePanel } from './ProjectArchitecturePanel'
 import { ProjectDiskSize } from './ProjectDiskSize'
 import { ProjectWebsiteMetrics } from './ProjectWebsiteMetrics'
+
+const ProjectHistoryCharts = lazy(() => import('./ProjectHistoryCharts'))
 
 export function ProjectOverview({ project, environment, websiteUrl }: { project: Project; environment: Environment; websiteUrl?: string }) {
   return (
@@ -24,6 +28,9 @@ export function ProjectOverview({ project, environment, websiteUrl }: { project:
         </div>
       </section>
       <ProjectWebsiteMetrics environment={environment} project={project.name} url={websiteUrl} />
+      <Suspense fallback={<MachineHistoryLoading />}>
+        <ProjectHistoryCharts environment={environment} project={project.name} />
+      </Suspense>
       <section className="project-info-card dash-section">
         <h2><FolderOpen size={18} /> Компоненты проекта</h2>
         {project.components.length ? (

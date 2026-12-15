@@ -7,9 +7,11 @@ mod github;
 mod github_store;
 mod history;
 mod inventory;
+mod project_history;
 mod projects;
 mod publication;
 mod remote;
+mod supabase_data;
 mod upstream;
 mod websites;
 
@@ -32,6 +34,7 @@ struct App {
     remote: remote::Remote,
     http: reqwest::Client,
     publications: publication::Queue,
+    project_history: project_history::ProjectHistory,
     websites: websites::Websites,
     github_store: github_store::Store,
     supabase: Option<(String, String)>,
@@ -57,6 +60,7 @@ impl App {
                 .build()?,
             supabase,
             publications: publication::Queue::new(history_path),
+            project_history: project_history::ProjectHistory::from_env(),
             websites: websites::Websites::from_env()?,
             github_store: github_store::Store::from_env(),
             internal_token: setting("DEV_CHECK_INTERNAL_TOKEN").map(Arc::from),
@@ -86,7 +90,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let listener = tokio::net::TcpListener::bind(address).await?;
     tracing::info!(address = %listener.local_addr()?, "backend listening");
-    let collector = history.spawn(app.remote.clone());
+    let collector = history.spawn(app.clone());
     let publisher = app.publications.spawn(app.clone());
     let disk_collectors = disk_metrics::DiskMetrics::spawn(&app);
     let router = router(app, history);
@@ -110,6 +114,10 @@ fn router(app: App, history: history::History) -> Router {
         )
         .route("/internal/storage", get(disk_metrics::storage))
         .route("/internal/history", get(history::read))
+        .route(
+            "/internal/projects/{environment}/{project}/history",
+            get(project_history::read),
+        )
         .route("/internal/ssh", post(remote::run))
         .route("/internal/console/{environment}", get(console::upgrade))
         .route("/internal/dns/snapshot", post(dns::snapshot))

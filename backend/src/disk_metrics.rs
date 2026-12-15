@@ -13,7 +13,8 @@ use crate::{
     App, BoxError,
     cache::Entry,
     remote::{Environment, Script},
-    setting, timestamp_ms,
+    supabase_data::{Database, metrics_scope},
+    timestamp_ms,
 };
 
 const PROJECT_PERIOD: Duration = Duration::from_secs(5 * 60);
@@ -26,7 +27,7 @@ const CACHE_TTL: u64 = 24 * 60 * 60;
 pub struct DiskMetrics {
     hosts: Arc<[Host; 2]>,
     database: Option<Arc<Database>>,
-    scope: Arc<str>,
+    scope: &'static str,
 }
 
 #[derive(Default)]
@@ -52,30 +53,12 @@ struct Directory {
     components: BTreeMap<String, u64>,
 }
 
-struct Database {
-    url: String,
-    key: String,
-}
-
 impl DiskMetrics {
     pub fn from_env() -> Self {
-        let database = setting("SUPABASE_INTERNAL_URL")
-            .or_else(|| setting("VITE_SUPABASE_URL"))
-            .zip(setting("SUPABASE_SECRET_KEY").or_else(|| setting("SUPABASE_SERVICE_ROLE_KEY")))
-            .map(|(url, key)| {
-                Arc::new(Database {
-                    url: format!("{}/rest/v1", url.trim_end_matches('/')),
-                    key,
-                })
-            });
-        let scope = match setting("DEV_CHECK_METRICS_SCOPE").as_deref() {
-            Some("development") => "development",
-            _ => "production",
-        };
         Self {
             hosts: Arc::default(),
-            database,
-            scope: scope.into(),
+            database: Database::from_env().map(Arc::new),
+            scope: metrics_scope(),
         }
     }
 
@@ -204,7 +187,7 @@ impl Snapshot<'_> {
             && self.persisted.as_ref() != Some(value)
         {
             let request = database.request(self.app, reqwest::Method::POST, "rpc/dev_check_save_disk_metrics")
-                .json(&json!({"target_scope": self.app.disk_metrics.scope.as_ref(), "target_kind": self.kind,
+                .json(&json!({"target_scope": self.app.disk_metrics.scope, "target_kind": self.kind,
                     "target_environment": self.environment, "sample": value, "observed_at": collected_at}));
             match async {
                 request
@@ -234,21 +217,6 @@ impl Snapshot<'_> {
                     CACHE_TTL,
                 )
                 .await;
-        }
-    }
-}
-
-impl Database {
-    fn request(&self, app: &App, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
-        let request = app
-            .http
-            .request(method, format!("{}/{path}", self.url))
-            .header("apikey", &self.key)
-            .timeout(Duration::from_secs(4));
-        if self.key.starts_with("sb_secret_") {
-            request
-        } else {
-            request.bearer_auth(&self.key)
         }
     }
 }

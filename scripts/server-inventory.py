@@ -68,8 +68,12 @@ def runtime():
     args = ['docker', 'stats', '--no-stream', '--format', '{{json .}}', *names]
     stats = run(args, elevated, 12)
     usage = {}
+    cpu = {}
     for line in stats.stdout.splitlines():
         row = json.loads(line)
+        percent = row.get('CPUPerc', '')
+        if re.fullmatch(r'[0-9]+(?:\.[0-9]+)?%', percent):
+            cpu[row['Name']] = float(percent[:-1])
         match = re.match(r'^([0-9.]+)\s*([KMGTPE]?i?B)', row.get('MemUsage', ''))
         if match:
             number, unit = match.groups()
@@ -77,6 +81,7 @@ def runtime():
             usage[row['Name']] = round(float(number) * (1024 if 'i' in unit else 1000) ** power)
     for row in rows:
         row['memory'] = usage.get(row['Names'])
+        row['cpu'] = cpu.get(row['Names'])
         row['metadata'] = metadata.get(row['Names'])
     return rows, inspected.returncode == 0
 
@@ -371,24 +376,46 @@ def project_disks(paths, releases):
             for path, directory in zip(actual_paths, directories)}
 
 
+def project_load(paths, releases, rows, complete):
+    if rows is None or not complete or any(row['metadata'] is None for row in rows):
+        return None
+    cores = os.cpu_count()
+    samples = {}
+    for path in paths:
+        roots = project_roots(releases.get(path.name, path))
+        containers = [row for row in rows if container_belongs_to_project(row['metadata'], roots)]
+        ram = [row['memory'] for row in containers]
+        cpu = [row['cpu'] for row in containers]
+        samples[path.name] = {
+            'ramBytes': sum(ram) if None not in ram else None,
+            'cpuPercent': round(min(100, sum(cpu) / cores), 2) if cores and None not in cpu else None,
+        }
+    return samples
+
+
+def project_paths(root):
+    return sorted(path for path in root.iterdir() if path.is_dir() and not path.is_symlink()
+                  and not path.name.startswith('.')) if GROUP == 'dev' else [root]
+
+
 def collect(mode):
     root = HOME / ('dev-projects' if GROUP == 'dev' else 'magnat')
-    paths = sorted(path for path in root.iterdir() if path.is_dir() and not path.is_symlink()
-                   and not path.name.startswith('.')) if GROUP == 'dev' else [root]
+    paths = project_paths(root)
     if mode == 'storage':
         return storage_inventory(volumes(), paths, root, PASSWORD)
     release = dev_check_release(GROUP, 'dev-check')
     releases = {'dev-check': release} if release else {}
-    project_paths = sorted(set(paths) | {root / name for name in releases})
+    projects = sorted(set(paths) | {root / name for name in releases})
     if mode == 'project-disks':
-        return project_disks(project_paths, releases)
-    disks = volumes()
+        return project_disks(projects, releases)
     rows, docker_ports_available = runtime()
+    if mode == 'history':
+        return {**machine_metrics(), 'projectLoad': project_load(projects, releases, rows, docker_ports_available)}
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-        projects = list(pool.map(lambda path: project(path, rows, releases), project_paths))
-    return {'hostname': socket.gethostname(), 'available': True, 'disks': disks,
+        inventory = list(pool.map(lambda path: project(path, rows, releases), projects))
+    return {'hostname': socket.gethostname(), 'available': True, 'disks': volumes(),
             **machine_metrics(),
-            'dockerPortsAvailable': docker_ports_available, 'projects': projects}
+            'dockerPortsAvailable': docker_ports_available, 'projects': inventory}
 
 
 print(json.dumps(collect(sys.argv[2] if len(sys.argv) > 2 else None), ensure_ascii=True))
