@@ -121,6 +121,8 @@ services:
       <<: *app-build
       target: backend
     depends_on:
+      website-browser:
+        condition: service_started
       redis:
         condition: service_healthy
     volumes:
