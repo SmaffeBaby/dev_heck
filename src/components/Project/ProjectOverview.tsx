@@ -10,7 +10,14 @@ import { ProjectWebsiteMetrics } from './ProjectWebsiteMetrics'
 
 const ProjectHistoryCharts = lazy(() => import('./ProjectHistoryCharts'))
 
-export function ProjectOverview({ project, environment, websiteUrl }: { project: Project; environment: Environment; websiteUrl?: string }) {
+interface Props {
+  project: Project
+  environment: Environment
+  websiteUrl?: string
+  ramTotalBytes?: number
+}
+
+export function ProjectOverview({ project, environment, websiteUrl, ramTotalBytes }: Props) {
   return (
     <>
       <section className="summary-grid" aria-label="Ресурсы проекта">
@@ -29,7 +36,7 @@ export function ProjectOverview({ project, environment, websiteUrl }: { project:
       </section>
       <ProjectWebsiteMetrics environment={environment} project={project.name} url={websiteUrl} />
       <Suspense fallback={<MachineHistoryLoading />}>
-        <ProjectHistoryCharts environment={environment} project={project.name} />
+        <ProjectHistoryCharts environment={environment} project={project.name} ramTotalBytes={ramTotalBytes} />
       </Suspense>
       <section className="project-info-card dash-section">
         <h2><FolderOpen size={18} /> Компоненты проекта</h2>

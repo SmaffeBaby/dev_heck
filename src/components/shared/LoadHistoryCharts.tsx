@@ -26,10 +26,11 @@ interface Props {
   updatedAt: number
   isError: boolean
   ramUnit: 'percent' | 'bytes'
+  ramTotalBytes?: number
   description?: string
 }
 
-export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit, description = 'Замеры раз в минуту · МСК' }: Props) {
+export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit, ramTotalBytes, description = 'Замеры раз в минуту · МСК' }: Props) {
   const [hours, setHours] = useState(1)
   const titleId = useId()
   const charts = useMemo(() => {
@@ -46,12 +47,19 @@ export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit
       const earliest = Math.min(...visibleSeries.map(line => line.points[0].time.getTime()), updatedAt - 4 * machineSampleInterval)
       const showBytes = metric.key === 'ram' && ramUnit === 'bytes'
       const format = (value: number) => showBytes ? bytes(value) : `${magnitude.format(value)}%`
-      const peak = showBytes ? Math.max(...visibleSeries.flatMap(line => line.points.map(point => point.value)), 1024 ** 2) : 100
-      const max = showBytes ? 2 ** Math.ceil(Math.log2(peak)) : peak
+      const capacity = showBytes && ramTotalBytes !== undefined && ramTotalBytes > 0 ? ramTotalBytes : undefined
+      const peak = showBytes && capacity === undefined
+        ? Math.max(...visibleSeries.flatMap(line => line.points.map(point => point.value)), 1024 ** 2)
+        : 100
+      const max = capacity ?? (showBytes
+        ? 2 ** Math.ceil(Math.log2(peak))
+        : 100)
       return {
         ...metric,
+        capacity,
         hasData: visibleSeries.length > 0,
         definition: defineChart({
+          clip: capacity !== undefined,
           marks: visibleSeries.map(line => lineY(line.points, {
             id: line.id,
             z: () => line.label,
@@ -69,7 +77,12 @@ export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit
             y: {
               scale: scaleLinear().domain([0, max]),
               grid: true,
-              axis: { ticks: { values: [0, max / 4, max / 2, max * .75, max], format } },
+              axis: {
+                ticks: {
+                  values: [0, max / 4, max / 2, max * .75, max],
+                  format: value => value === capacity ? `${format(value)} всего` : format(value),
+                },
+              },
             },
           },
           focus: 'group-x',
@@ -83,7 +96,7 @@ export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit
         }),
       }
     })
-  }, [samples, series, updatedAt, hours, ramUnit])
+  }, [samples, series, updatedAt, hours, ramUnit, ramTotalBytes])
 
   return (
     <section className="machine-history" aria-labelledby={titleId}>
@@ -102,7 +115,7 @@ export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit
       </div>
       {isError && <p className="dash-alert" role="status">Не удалось обновить историю нагрузки.</p>}
       <div className="machine-grid">
-        {charts.map(({ key, title, icon: Icon, hasData, definition }) => (
+        {charts.map(({ key, title, icon: Icon, capacity, hasData, definition }) => (
           <div className="machine-card machine-chart" key={key}>
             <h4><Icon size={16} aria-hidden="true" /> {title}</h4>
             <ul aria-label="Ряды данных" className="machine-chart-legend">
@@ -110,7 +123,10 @@ export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit
             </ul>
             {hasData
               ? <Chart height={220} definition={definition} ariaLabel={title} />
-              : <p className="machine-chart-empty" role="status">За выбранный период пока нет замеров.</p>}
+              : <p className="machine-chart-empty" role="status">
+                За выбранный период пока нет замеров.
+                {capacity !== undefined && <span>Всего на ВМ {bytes(capacity)}</span>}
+              </p>}
           </div>
         ))}
       </div>
