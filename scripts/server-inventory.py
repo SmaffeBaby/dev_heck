@@ -5,6 +5,7 @@ import re
 import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -52,19 +53,65 @@ def run(args, elevated=False, timeout=7):
         return subprocess.CompletedProcess(args, 1, '')
 
 
-def runtime():
-    containers = run(['docker', 'ps', '--format', '{{json .}}'])
-    elevated = containers.returncode != 0
-    if elevated:
-        containers = run(['docker', 'ps', '--format', '{{json .}}'], True)
-    if containers.returncode:
-        return None, False
-    rows = [json.loads(line) for line in containers.stdout.splitlines()]
-    names = [row['Names'] for row in rows]
-    if not names:
-        return rows, True
-    inspected = run(['docker', 'inspect', '--format', CONTAINER_METADATA_FORMAT, *names], elevated)
-    metadata = parse_container_metadata(inspected.stdout)
+def container_cgroup(container):
+    pid = container.get('pid')
+    if not isinstance(pid, int) or pid <= 0:
+        return None
+    try:
+        for line in Path(f'/proc/{pid}/cgroup').read_text().splitlines():
+            if line.startswith('0::/'):
+                path = Path('/sys/fs/cgroup') / line[4:]
+                container_id = container['id']
+                if container_id in path.parts or f'docker-{container_id}.scope' in path.parts:
+                    return path
+    except OSError:
+        pass
+    return None
+
+
+def cgroup_counter(path, field):
+    for line in path.read_text().splitlines():
+        key, value = line.split(maxsplit=1)
+        if key == field:
+            return int(value)
+    raise ValueError(f'Missing cgroup counter: {field}')
+
+
+def cgroup_cpu_sample(path):
+    usage = cgroup_counter(path / 'cpu.stat', 'usage_usec')
+    return usage, time.monotonic_ns()
+
+
+def cgroup_stats(metadata):
+    samples = {}
+    for name, container in metadata.items():
+        path = container_cgroup(container)
+        if path is not None:
+            try:
+                samples[name] = (path, *cgroup_cpu_sample(path))
+            except (OSError, ValueError):
+                pass
+    if samples:
+        time.sleep(0.6)
+    usage = {}
+    cpu = {}
+    for name, (path, previous, started) in samples.items():
+        try:
+            current, finished = cgroup_cpu_sample(path)
+            if finished <= started or current < previous:
+                continue
+            memory = int((path / 'memory.current').read_text())
+            inactive_file = cgroup_counter(path / 'memory.stat', 'inactive_file')
+            # Match Docker's Linux memory usage, excluding inactive file cache.
+            usage[name] = memory - inactive_file if 0 <= inactive_file < memory else memory
+            elapsed_usec = (finished - started) / 1000
+            cpu[name] = round((current - previous) / elapsed_usec * 100, 2)
+        except (OSError, ValueError):
+            pass
+    return usage, cpu
+
+
+def docker_stats(names, elevated):
     args = ['docker', 'stats', '--no-stream', '--format', '{{json .}}', *names]
     stats = run(args, elevated, 12)
     usage = {}
@@ -79,6 +126,29 @@ def runtime():
             number, unit = match.groups()
             power = 'KMGTPE'.find(unit[0]) + 1 if unit != 'B' else 0
             usage[row['Name']] = round(float(number) * (1024 if 'i' in unit else 1000) ** power)
+    return usage, cpu
+
+
+def runtime():
+    containers = run(['docker', 'ps', '--format', '{{json .}}'])
+    elevated = containers.returncode != 0
+    if elevated:
+        containers = run(['docker', 'ps', '--format', '{{json .}}'], True)
+    if containers.returncode:
+        return None, False
+    rows = [json.loads(line) for line in containers.stdout.splitlines()]
+    names = [row['Names'] for row in rows]
+    if not names:
+        return rows, True
+    inspected = run(['docker', 'inspect', '--format',
+                     CONTAINER_METADATA_FORMAT + '\t{{json .State.StartedAt}}\t{{json .State.Pid}}', *names], elevated)
+    metadata = parse_container_metadata(inspected.stdout)
+    usage, cpu = cgroup_stats(metadata)
+    missing = [name for name in names if name not in usage or name not in cpu]
+    if missing:
+        fallback_usage, fallback_cpu = docker_stats(missing, elevated)
+        usage.update(fallback_usage)
+        cpu.update(fallback_cpu)
     for row in rows:
         row['memory'] = usage.get(row['Names'])
         row['cpu'] = cpu.get(row['Names'])

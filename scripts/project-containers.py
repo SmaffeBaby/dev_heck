@@ -50,9 +50,12 @@ def container_belongs_to_project(container, roots):
 def parse_container_metadata(output):
     containers = {}
     for line in output.splitlines():
-        container_id, name, labels, ports, mounts, *started = (json.loads(field) for field in line.split('\t'))
-        containers[name.lstrip('/')] = {'id': container_id, 'labels': labels or {}, 'ports': ports or {},
-                                        'mounts': mounts or [], 'startedAt': started[0] if started else None}
+        container_id, name, labels, ports, mounts, *state = (json.loads(field) for field in line.split('\t'))
+        name = name.lstrip('/')
+        containers[name] = {'id': container_id, 'labels': labels or {}, 'ports': ports or {},
+                            'mounts': mounts or [], 'startedAt': state[0] if state else None}
+        if len(state) > 1:
+            containers[name]['pid'] = state[1]
     return containers
 
 
