@@ -13,15 +13,48 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  build:
+    if: github.repository == 'SmaffeBaby/dev_heck' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and publish production images
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s\n' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use
+          for target in frontend backend website-browser; do
+            docker buildx build --platform linux/amd64 --target "$target" \
+              --build-arg VITE_SUPABASE_URL=/supabase \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --tag "ghcr.io/smaffebaby/dev_heck-$target:$GITHUB_SHA" \
+              --push .
+          done
+      - name: Log out of the registry
+        if: always()
+        run: docker logout ghcr.io
+
   deploy:
     if: github.repository == 'SmaffeBaby/dev_heck' && github.ref == 'refs/heads/main'
+    needs: build
     runs-on: [self-hosted, Linux, X64, dev-check-production]
+    permissions:
+      contents: read
+      packages: read
     timeout-minutes: 30
     steps:
       - name: Deploy verified main commit
         env:
           DEPLOY_SHA: ${{ github.sha }}
-        run: /usr/local/bin/dev-check-release "$DEPLOY_SHA"
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: printf '%s\n%s\n' "$GITHUB_ACTOR" "$REGISTRY_TOKEN" | /usr/local/bin/dev-check-release "$DEPLOY_SHA"
       - name: Deployment summary
         env:
           DEPLOY_SHA: ${{ github.sha }}

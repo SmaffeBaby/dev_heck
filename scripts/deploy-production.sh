@@ -5,6 +5,7 @@ umask 077
 readonly app=/srv/dev-check
 readonly remote=https://github.com/SmaffeBaby/dev_heck.git
 readonly site=https://dev-check.app.devcheck.ru
+readonly registry=ghcr.io/smaffebaby/dev_heck
 readonly sha=${1:-}
 [[ $# == 1 && $sha =~ ^[0-9a-f]{40}$ ]]
 
@@ -63,14 +64,37 @@ if [[ $previous == "$release" ]]; then
     exit 0
 fi
 
+IFS= read -r -t 10 -n 41 registry_user
+IFS= read -r -t 10 -n 513 registry_token
+[[ $registry_user =~ ^[a-zA-Z0-9-]{1,39}$ && $registry_token =~ ^[a-zA-Z0-9_-]{1,512}$ ]]
+
+registry_config=$(mktemp -d)
+trap 'rm -rf -- "$registry_config"' EXIT
+printf '%s\n' "$registry_token" | docker --config "$registry_config" login ghcr.io \
+    --username "$registry_user" --password-stdin
+unset registry_token
+
+for component in frontend backend website-browser; do
+    image=$registry-$component:$sha
+    docker --config "$registry_config" pull "$image"
+    docker tag "$image" "dev-check-production-$component:$sha"
+done
+
 if [[ ! -f $release/.prepared ]]; then
     staging=$(mktemp -d "$app/releases/.stage.XXXXXXXX")
     git --git-dir="$repo" archive "$sha" | tar -xf - -C "$staging"
     install -m 644 "$app/deployment/compose.production.yaml" "$staging/compose.production.yaml"
     install -m 600 "$app/deployment/.env.production" "$staging/.env.production"
     install -m 600 "$app/deployment/.env.server-inventory.local" "$staging/.env.server-inventory.local"
-    printf 'services:\n  frontend:\n    image: dev-check-production-frontend:%s\n  backend:\n    image: dev-check-production-backend:%s\n' \
-        "$sha" "$sha" > "$staging/compose.release.yaml"
+    cat > "$staging/compose.release.yaml" <<EOF
+services:
+  frontend:
+    image: dev-check-production-frontend:$sha
+  backend:
+    image: dev-check-production-backend:$sha
+  website-browser:
+    image: dev-check-production-website-browser:$sha
+EOF
     printf '%s\n' "$sha" > "$staging/RELEASE"
     find "$staging" -type d -exec chmod 755 {} +
     find "$staging" -type f ! -name '.env*' -exec chmod a+r {} +
@@ -93,7 +117,6 @@ fi
         flags+=(-f compose.production-cache.yaml)
     fi
     docker compose --env-file .env.production "${flags[@]}" config --quiet
-    docker compose --env-file .env.production "${flags[@]}" build
     if [[ -f compose.production-cache.yaml ]]; then
         docker compose --env-file .env.production "${flags[@]}" pull redis
     fi
