@@ -64,9 +64,10 @@ if [[ $previous == "$release" ]]; then
     exit 0
 fi
 
-IFS= read -r -t 10 -n 41 registry_user
-IFS= read -r -t 10 -n 513 registry_token
-[[ $registry_user =~ ^[a-zA-Z0-9-]{1,39}$ && $registry_token =~ ^[a-zA-Z0-9_-]{1,512}$ ]]
+IFS= read -r -t 10 -n 129 registry_user
+IFS= read -r -t 10 -n 8193 registry_token
+[[ ${#registry_user} -le 128 && $registry_user =~ ^[[:graph:]]+$ &&
+   ${#registry_token} -le 8192 && $registry_token =~ ^[[:graph:]]+$ ]]
 
 registry_config=$(mktemp -d)
 trap 'rm -rf -- "$registry_config"' EXIT
