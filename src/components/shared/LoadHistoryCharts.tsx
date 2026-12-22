@@ -4,7 +4,7 @@ import { scaleLinear } from '@tanstack/charts/scales/linear'
 import { scaleUtc } from '@tanstack/charts/scales/time'
 import { tooltip } from '@tanstack/charts/tooltip'
 import { Cpu, MemoryStick } from 'lucide-react'
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import { machineSampleInterval } from '../../types/shared/machineHistory'
 import { bytes } from '../../utils/shared/formatBytes'
 import { magnitude } from '../../utils/shared/formatNumbers'
@@ -28,9 +28,13 @@ interface Props {
   ramUnit: 'percent' | 'bytes'
   ramTotalBytes?: number
   description?: string
+  controls?: ReactNode
+  selection?: ReactNode
+  emptyMessage?: string
 }
 
-export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit, ramTotalBytes, description = 'Замеры раз в минуту · МСК' }: Props) {
+export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit, ramTotalBytes,
+  description = 'Замеры раз в минуту · МСК', controls, selection, emptyMessage = 'За выбранный период пока нет замеров.' }: Props) {
   const [hours, setHours] = useState(1)
   const titleId = useId()
   const charts = useMemo(() => {
@@ -105,14 +109,18 @@ export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit
           <h3 id={titleId}>История нагрузки</h3>
           <p>{description}</p>
         </div>
-        <div className="machine-history-range" aria-label="Период графиков" role="group">
-          {ranges.map(range => (
-            <button type="button" key={range.hours} aria-pressed={hours === range.hours} onClick={() => setHours(range.hours)}>
-              {range.label}
-            </button>
-          ))}
+        <div className="machine-history-controls">
+          {controls}
+          <div className="machine-history-range" aria-label="Период графиков" role="group">
+            {ranges.map(range => (
+              <button type="button" key={range.hours} aria-pressed={hours === range.hours} onClick={() => setHours(range.hours)}>
+                {range.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
+      {selection}
       {isError && <p className="dash-alert" role="status">Не удалось обновить историю нагрузки.</p>}
       <div className="machine-grid">
         {charts.map(({ key, title, icon: Icon, capacity, hasData, definition }) => (
@@ -124,7 +132,7 @@ export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit
             {hasData
               ? <Chart height={220} definition={definition} ariaLabel={title} />
               : <p className="machine-chart-empty" role="status">
-                За выбранный период пока нет замеров.
+                {emptyMessage}
                 {capacity !== undefined && <span>Всего на ВМ {bytes(capacity)}</span>}
               </p>}
           </div>

@@ -32,10 +32,6 @@ impl ProjectHistory {
         Self(Database::from_env().map(Arc::new))
     }
 
-    pub fn enabled(&self) -> bool {
-        self.0.is_some()
-    }
-
     pub async fn record(
         &self,
         app: &App,

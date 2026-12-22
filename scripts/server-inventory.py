@@ -446,21 +446,64 @@ def project_disks(paths, releases):
             for path, directory in zip(actual_paths, directories)}
 
 
+SUPABASE_SERVICES = {'auth', 'db', 'rest', 'realtime', 'storage', 'studio', 'meta',
+                     'imgproxy', 'api-gw', 'kong', 'gateway', 'functions', 'edge-functions',
+                     'analytics', 'vector', 'pooler', 'supavisor', 'inbucket'}
+
+
+def supabase_containers(rows):
+    def official(row):
+        image = row['Image'].lower()
+        return image.startswith('supabase/') or '/supabase/' in image
+
+    groups = {row['metadata']['labels'].get('com.docker.compose.project') for row in rows if official(row)}
+    groups.discard(None)
+    groups.discard('')
+    names = set()
+    for row in rows:
+        labels = row['metadata']['labels']
+        group = labels.get('com.docker.compose.project', '')
+        service = labels.get('com.docker.compose.service', '')
+        if (official(row) or re.search(r'(?:^|[-_.])supabase(?:[-_.]|$)', row['Names'], re.I)
+                or re.search(r'(?:^|[-_.])supabase(?:[-_.]|$)', group, re.I)
+                or (group in groups and service in SUPABASE_SERVICES)):
+            names.add(row['Names'])
+    return names
+
+
+def load_summary(rows, cores):
+    ram = [row['memory'] for row in rows]
+    cpu = [row['cpu'] for row in rows]
+    return {
+        'ramBytes': sum(ram) if None not in ram else None,
+        'cpuPercent': round(min(100, sum(cpu) / cores), 2) if cores and None not in cpu else None,
+    }
+
+
 def project_load(paths, releases, rows, complete):
     if rows is None or not complete or any(row['metadata'] is None for row in rows):
-        return None
+        return None, None
     cores = os.cpu_count()
+    supabase = supabase_containers(rows)
     samples = {}
+    matched = {}
     for path in paths:
         roots = project_roots(releases.get(path.name, path))
         containers = [row for row in rows if container_belongs_to_project(row['metadata'], roots)]
-        ram = [row['memory'] for row in containers]
-        cpu = [row['cpu'] for row in containers]
+        matched.update((row['Names'], row) for row in containers)
         samples[path.name] = {
-            'ramBytes': sum(ram) if None not in ram else None,
-            'cpuPercent': round(min(100, sum(cpu) / cores), 2) if cores and None not in cpu else None,
+            **load_summary(containers, cores),
+            'containers': {
+                row['Names']: {**load_summary([row], cores), 'supabase': row['Names'] in supabase}
+                for row in containers
+            },
         }
-    return samples
+    groups = {
+        'all': list(matched.values()),
+        'supabase': [row for name, row in matched.items() if name in supabase],
+        'other': [row for name, row in matched.items() if name not in supabase],
+    }
+    return samples, {name: load_summary(containers, cores) for name, containers in groups.items()}
 
 
 def project_paths(root):
@@ -480,7 +523,14 @@ def collect(mode):
         return project_disks(projects, releases)
     rows, docker_ports_available = runtime()
     if mode == 'history':
-        return {**machine_metrics(), 'projectLoad': project_load(projects, releases, rows, docker_ports_available)}
+        metrics = machine_metrics()
+        project_samples, container_load = project_load(projects, releases, rows, docker_ports_available)
+        if container_load is not None:
+            total = metrics['memory']['totalBytes']
+            for sample in container_load.values():
+                ram = sample.pop('ramBytes')
+                sample['ramPercent'] = round(min(100, ram / total * 100), 2) if ram is not None and total else None
+        return {**metrics, 'projectLoad': project_samples, 'containerLoad': container_load}
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         inventory = list(pool.map(lambda path: project(path, rows, releases), projects))
     return {'hostname': socket.gethostname(), 'available': True, 'disks': volumes(),

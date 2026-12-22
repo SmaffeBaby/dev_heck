@@ -36,7 +36,7 @@ export function ProjectOverview({ project, environment, websiteUrl, ramTotalByte
       </section>
       <ProjectWebsiteMetrics environment={environment} project={project.name} url={websiteUrl} />
       <Suspense fallback={<MachineHistoryLoading />}>
-        <ProjectHistoryCharts environment={environment} project={project.name} ramTotalBytes={ramTotalBytes} />
+        <ProjectHistoryCharts environment={environment} project={project.name} ramTotalBytes={ramTotalBytes} services={project.services} />
       </Suspense>
       <section className="project-info-card dash-section">
         <h2><FolderOpen size={18} /> Компоненты проекта</h2>

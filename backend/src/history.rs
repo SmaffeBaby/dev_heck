@@ -36,6 +36,8 @@ pub struct Sample {
     time: i64,
     cpu_percent: Option<f64>,
     ram_percent: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    container_load: Option<serde_json::Value>,
 }
 
 impl History {
@@ -78,10 +80,7 @@ impl History {
         if is_recent(&self.read(now).await?) {
             return Ok(());
         }
-        let samples = join_all(
-            Environment::ALL.map(|id| sample(&app.remote, id, now, app.project_history.enabled())),
-        )
-        .await;
+        let samples = join_all(Environment::ALL.map(|id| sample(&app.remote, id, now))).await;
         let (samples, projects): (Vec<_>, Vec<_>) = samples.into_iter().unzip();
         if let Err(error) = app
             .project_history
@@ -122,25 +121,16 @@ impl History {
     }
 }
 
-async fn sample(
-    remote: &Remote,
-    id: Environment,
-    time: i64,
-    projects_enabled: bool,
-) -> (Sample, Option<Reading>) {
-    let combined = if projects_enabled {
-        match remote
-            .json(id, Script::Inventory, &[id.as_str(), "history"], 33, true)
-            .await
-        {
-            Ok(values) => Some(values),
-            Err(error) => {
-                tracing::debug!(%error, host=id.as_str(), "project load collection failed");
-                None
-            }
+async fn sample(remote: &Remote, id: Environment, time: i64) -> (Sample, Option<Reading>) {
+    let combined = match remote
+        .json(id, Script::Inventory, &[id.as_str(), "history"], 33, true)
+        .await
+    {
+        Ok(values) => Some(values),
+        Err(error) => {
+            tracing::debug!(%error, host=id.as_str(), "project load collection failed");
+            None
         }
-    } else {
-        None
     };
     let values = match combined {
         Some(values) => values,
@@ -168,6 +158,10 @@ async fn sample(
             ram_percent: used
                 .zip(total)
                 .map(|(used, total)| (100.0 * used / total).clamp(0.0, 100.0)),
+            container_load: values
+                .get("containerLoad")
+                .filter(|value| value.is_object())
+                .cloned(),
         },
         projects,
     )
