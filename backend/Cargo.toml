@@ -2,6 +2,15 @@
 name = "dev-check-backend"
 version = "0.1.0"
 edition = "2024"
+default-run = "dev-check-backend"
+
+[features]
+metrics-agent = ["dep:sysinfo"]
+
+[[bin]]
+name = "dev-check-metrics-agent"
+path = "src/bin/dev-check-metrics-agent.rs"
+required-features = ["metrics-agent"]
 
 [dependencies]
 axum = { version = "0.8", features = ["ws"] }
@@ -13,6 +22,7 @@ reqwest = { version = "0.13", default-features = false, features = ["json", "que
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 russh = { version = "0.66", default-features = false, features = ["ring", "rsa", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh"] }
 scraper = "0.29.0"
+sysinfo = { version = "0.40", default-features = false, features = ["system"], optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 time = { version = "0.3", features = ["formatting"] }

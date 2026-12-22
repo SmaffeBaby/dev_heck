@@ -7,6 +7,8 @@ mod github;
 mod github_store;
 mod history;
 mod inventory;
+mod metrics_agent;
+mod metrics_protocol;
 mod project_history;
 mod projects;
 mod publication;
@@ -31,6 +33,7 @@ use serde_json::json;
 struct App {
     cache: cache::Cache,
     disk_metrics: disk_metrics::DiskMetrics,
+    metrics_agents: metrics_agent::MetricsAgents,
     remote: remote::Remote,
     http: reqwest::Client,
     publications: publication::Queue,
@@ -51,6 +54,7 @@ impl App {
                 &setting("REDIS_URL").unwrap_or_else(|| "redis://127.0.0.1:6379".into()),
             )?,
             disk_metrics: disk_metrics::DiskMetrics::from_env(),
+            metrics_agents: metrics_agent::MetricsAgents::from_env(),
             remote: remote::Remote::new(PathBuf::from(
                 setting("DEV_CHECK_SCRIPTS_DIR").unwrap_or_else(|| "scripts".into()),
             )),

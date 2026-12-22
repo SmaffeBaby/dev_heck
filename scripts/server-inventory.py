@@ -129,7 +129,7 @@ def docker_stats(names, elevated):
     return usage, cpu
 
 
-def runtime():
+def runtime(collect_metrics=True):
     containers = run(['docker', 'ps', '--format', '{{json .}}'])
     elevated = containers.returncode != 0
     if elevated:
@@ -143,12 +143,14 @@ def runtime():
     inspected = run(['docker', 'inspect', '--format',
                      CONTAINER_METADATA_FORMAT + '\t{{json .State.StartedAt}}\t{{json .State.Pid}}', *names], elevated)
     metadata = parse_container_metadata(inspected.stdout)
-    usage, cpu = cgroup_stats(metadata)
-    missing = [name for name in names if name not in usage or name not in cpu]
-    if missing:
-        fallback_usage, fallback_cpu = docker_stats(missing, elevated)
-        usage.update(fallback_usage)
-        cpu.update(fallback_cpu)
+    usage, cpu = {}, {}
+    if collect_metrics:
+        usage, cpu = cgroup_stats(metadata)
+        missing = [name for name in names if name not in usage or name not in cpu]
+        if missing:
+            fallback_usage, fallback_cpu = docker_stats(missing, elevated)
+            usage.update(fallback_usage)
+            cpu.update(fallback_cpu)
     for row in rows:
         row['memory'] = usage.get(row['Names'])
         row['cpu'] = cpu.get(row['Names'])
@@ -521,7 +523,7 @@ def collect(mode):
     projects = sorted(set(paths) | {root / name for name in releases})
     if mode == 'project-disks':
         return project_disks(projects, releases)
-    rows, docker_ports_available = runtime()
+    rows, docker_ports_available = runtime(mode != 'metadata')
     if mode == 'history':
         metrics = machine_metrics()
         project_samples, container_load = project_load(projects, releases, rows, docker_ports_available)
@@ -533,8 +535,9 @@ def collect(mode):
         return {**metrics, 'projectLoad': project_samples, 'containerLoad': container_load}
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         inventory = list(pool.map(lambda path: project(path, rows, releases), projects))
+    metrics = {} if mode == 'metadata' else machine_metrics()
     return {'hostname': socket.gethostname(), 'available': True, 'disks': volumes(),
-            **machine_metrics(),
+            **metrics,
             'dockerPortsAvailable': docker_ports_available, 'projects': inventory}
 
 

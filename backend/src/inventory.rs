@@ -11,7 +11,8 @@ use crate::{
     App,
     cache::Entry,
     certificates,
-    remote::{Environment, Remote, Script},
+    metrics_protocol::Snapshot,
+    remote::{Environment, Script},
     timestamp_iso, timestamp_ms, unavailable,
 };
 
@@ -56,7 +57,7 @@ async fn refresh(app: &App) -> Value {
         return entry.value;
     }
     let generation = app.cache.generation().await;
-    let value = collect(&app.remote).await;
+    let value = collect(app).await;
     store(app, INVENTORY, generation, value, 120).await
 }
 
@@ -89,12 +90,14 @@ fn has_available_host(value: &Value) -> bool {
         .is_some_and(|hosts| hosts.iter().any(|host| host["available"] == true))
 }
 
-async fn collect(remote: &Remote) -> Value {
+async fn collect(app: &App) -> Value {
     let (mut hosts, certificates, ports, public_sites) = tokio::join!(
-        join_all(Environment::ALL.map(|env| host(remote, env))),
+        join_all(Environment::ALL.map(|env| host(app, env))),
         certificates::read(),
-        remote.json(Environment::Crm, Script::Publish, &["published"], 22, true),
-        remote.json(Environment::Dev, Script::PublicSite, &["list"], 22, true),
+        app.remote
+            .json(Environment::Crm, Script::Publish, &["published"], 22, true),
+        app.remote
+            .json(Environment::Dev, Script::PublicSite, &["list"], 22, true),
     );
     let ports = ports.ok().filter(|ports| {
         ports.as_object().is_some_and(|ports| {
@@ -134,7 +137,7 @@ async fn collect(remote: &Remote) -> Value {
     json!({ "updatedAt": timestamp_iso(), "hosts": hosts, "certificates": certificates })
 }
 
-async fn host(remote: &Remote, environment: Environment) -> Value {
+async fn host(app: &App, environment: Environment) -> Value {
     let (label, hostname) = match environment {
         Environment::Dev => ("Dev-projects", "dev-ubuntu-01"),
         Environment::Crm => ("CRM", "magnat-linux"),
@@ -143,21 +146,71 @@ async fn host(remote: &Remote, environment: Environment) -> Value {
         "id": environment, "label": label, "hostname": hostname, "available": false,
         "disks": [], "memory": null, "cpuPercent": null, "dockerPortsAvailable": false, "projects": [],
     });
-    if let Ok(Value::Object(metrics)) = remote
-        .json(
-            environment,
-            Script::Inventory,
-            &[environment.as_str()],
-            38,
-            true,
-        )
+    let agent = app.metrics_agents.read(app, environment).await;
+    let use_agent_containers = agent
+        .as_ref()
+        .and_then(|snapshot| snapshot.containers.as_ref())
+        .is_some_and(|containers| {
+            containers
+                .values()
+                .all(|container| container.load.ram_bytes.is_some())
+        });
+    let args = if use_agent_containers {
+        vec![environment.as_str(), "metadata"]
+    } else {
+        vec![environment.as_str()]
+    };
+    if let Ok(Value::Object(metrics)) = app
+        .remote
+        .json(environment, Script::Inventory, &args, 38, true)
         .await
     {
         host.as_object_mut()
             .expect("host is an object")
             .extend(metrics);
     }
+    if let Some(snapshot) = agent {
+        host["memory"] = json!(snapshot.memory);
+        host["cpuPercent"] = json!(snapshot.cpu_percent);
+        if use_agent_containers && host["dockerPortsAvailable"] == true {
+            overlay_container_memory(&mut host, &snapshot);
+        }
+    }
     host
+}
+
+fn overlay_container_memory(host: &mut Value, snapshot: &Snapshot) {
+    let Some(containers) = &snapshot.containers else {
+        return;
+    };
+    let Some(projects) = host["projects"].as_array_mut() else {
+        return;
+    };
+    for project in projects {
+        let Some(services) = project["services"].as_array_mut() else {
+            continue;
+        };
+        let mut available = 0;
+        let mut memory = 0u64;
+        for service in services.iter_mut() {
+            let ram_bytes = service["name"]
+                .as_str()
+                .and_then(|name| containers.get(name))
+                .and_then(|container| container.load.ram_bytes);
+            service["memoryBytes"] = json!(ram_bytes);
+            if let Some(bytes) = ram_bytes {
+                available += 1;
+                memory = memory.saturating_add(bytes);
+            }
+        }
+        let count = services.len();
+        project["memoryBytes"] = if count == 0 || available > 0 {
+            json!(memory)
+        } else {
+            Value::Null
+        };
+        project["memoryPartial"] = json!(available > 0 && available < count);
+    }
 }
 
 pub fn valid_project(name: &str) -> bool {

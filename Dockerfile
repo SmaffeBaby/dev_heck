@@ -1,10 +1,25 @@
-FROM rust:bookworm AS rust-build
+FROM rust:bookworm AS rust-source
 WORKDIR /build/backend
 COPY backend/Cargo.toml backend/Cargo.lock backend/magnat-ca.crt ./
 COPY backend/src ./src
+
+FROM rust-source AS rust-build
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/build/backend/target,sharing=locked \
-    cargo build --locked --release && cp target/release/dev-check-backend /usr/local/bin/dev-check-backend
+    cargo build --locked --release --bin dev-check-backend && cp target/release/dev-check-backend /usr/local/bin/dev-check-backend
+
+FROM rust-source AS metrics-agent-build
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/build/backend/target,sharing=locked \
+    cargo build --locked --release --features metrics-agent --bin dev-check-metrics-agent \
+    && cp target/release/dev-check-metrics-agent /usr/local/bin/dev-check-metrics-agent
+
+FROM debian:bookworm-slim AS metrics-agent
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=metrics-agent-build /usr/local/bin/dev-check-metrics-agent /usr/local/bin/
+EXPOSE 3012
+ENTRYPOINT ["/usr/local/bin/dev-check-metrics-agent"]
 
 FROM node:24-bookworm-slim AS dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 \
