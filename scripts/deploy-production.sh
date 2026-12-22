@@ -77,7 +77,17 @@ unset registry_token
 
 for component in frontend backend website-browser; do
     image=$registry-$component:$sha
-    docker --config "$registry_config" pull "$image"
+    for attempt in 1 2 3 4; do
+        if docker --config "$registry_config" pull "$image"; then
+            break
+        fi
+        if [[ $attempt == 4 ]]; then
+            echo "Could not pull $component after $attempt attempts." >&2
+            exit 1
+        fi
+        echo "Retrying $component image pull in $((attempt * 5)) seconds."
+        sleep "$((attempt * 5))"
+    done
     docker tag "$image" "dev-check-production-$component:$sha"
 done
 

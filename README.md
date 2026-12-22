@@ -35,11 +35,15 @@ docker build --target metrics-agent -t dev-check-metrics-agent:local .
 PID и cgroups хоста, сокет Docker и проектные каталоги по тем же абсолютным
 путям, которые использует Docker.
 
-Для подключения удалённой ВМ настройте HTTPS-прокси к локальному порту агента.
+Для подключения удалённой ВМ можно использовать HTTPS-прокси к локальному
+порту агента или постоянное SSH-соединение с прямой переадресацией TCP.
 В конфигурации backend (локально `.env.server-inventory.local`) укажите URL
 полного эндпоинта `/v1/metrics` и соответствующий токен в переменных
 `INVENTORY_DEV_METRICS_URL`, `INVENTORY_DEV_METRICS_TOKEN`,
 `INVENTORY_CRM_METRICS_URL`, `INVENTORY_CRM_METRICS_TOKEN`.
-HTTP разрешён для loopback-тестов. При недоступном агенте DevCheck использует
+Для SSH укажите `http://127.0.0.1:3012/v1/metrics` и установите
+`INVENTORY_DEV_METRICS_SSH=true` или `INVENTORY_CRM_METRICS_SSH=true`.
+Используются имеющиеся учётные данные SSH и проверка ключа ВМ.
+HTTP также разрешён для loopback-тестов. При недоступном агенте DevCheck использует
 существующий SSH-сбор. При отсутствии данных Docker у агента история контейнеров
 также собирается через SSH.

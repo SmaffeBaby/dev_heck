@@ -14,6 +14,9 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     cargo build --locked --release --features metrics-agent --bin dev-check-metrics-agent \
     && cp target/release/dev-check-metrics-agent /usr/local/bin/dev-check-metrics-agent
 
+FROM scratch AS metrics-agent-binary
+COPY --from=metrics-agent-build /usr/local/bin/dev-check-metrics-agent /dev-check-metrics-agent
+
 FROM debian:bookworm-slim AS metrics-agent
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 \
     && rm -rf /var/lib/apt/lists/*
@@ -52,6 +55,7 @@ ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 \
     VITE_SUPABASE_URL=$VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY=$VITE_SUPABASE_PUBLISHABLE_KEY
 COPY --from=rust-build /usr/local/bin/dev-check-backend /usr/local/bin/
 COPY --from=build --chown=node:node /app/.output ./.output
+COPY --from=metrics-agent-build /usr/local/bin/dev-check-metrics-agent /usr/local/bin/
 COPY --from=build --chown=node:node /app/scripts/with-backend.mjs ./scripts/
 COPY --from=build --chown=node:node /app/scripts/*.py ./scripts/
 RUN mkdir /app/data && chown node:node /app/data
