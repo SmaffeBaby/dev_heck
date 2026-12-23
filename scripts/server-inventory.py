@@ -1,10 +1,13 @@
 import concurrent.futures
+import fcntl
 import json
 import os
 import re
 import socket
+import stat
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from xml.etree import ElementTree
@@ -390,13 +393,13 @@ def volumes():
     return sorted(disks, key=lambda row: row['path'])
 
 
-def directory_disk(path):
+def directory_disk(path, timeout=18):
     elevated = not os.access(path, os.R_OK | os.X_OK)
     args = ['nice', '-n', '15', 'du', '-x', '-B1', '--max-depth=1', '-0', '--', str(path)]
-    sizes = run(args, elevated, 18)
+    sizes = run(args, elevated, timeout)
     # A readable project can still contain directories owned by containers.
     if sizes.returncode and not elevated and 'Permission denied' in (sizes.stderr or ''):
-        complete = run(args, True, 18)
+        complete = run(args, True, timeout)
         if complete.returncode == 0:
             sizes = complete
     disk = {}
@@ -442,8 +445,10 @@ def project_container_disks(paths):
 def project_disks(paths, releases):
     actual_paths = [releases.get(path.name, path) for path in paths]
     container_sizes = project_container_disks(actual_paths)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-        directories = list(pool.map(directory_disk, actual_paths))
+    constrained = GROUP == 'dev' and os.geteuid() == 0
+    timeout = 60 if constrained else 18
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1 if constrained else 3) as pool:
+        directories = list(pool.map(lambda path: directory_disk(path, timeout), actual_paths))
     return {str(path): {'directory': directory, 'containerBytes': container_sizes.get(path)}
             for path, directory in zip(actual_paths, directories)}
 
@@ -513,6 +518,35 @@ def project_paths(root):
                   and not path.name.startswith('.')) if GROUP == 'dev' else [root]
 
 
+def cached_disk_measurement(cache_dir, mode, refresh, measure):
+    cache_dir.mkdir(mode=0o700, exist_ok=True)
+    metadata = cache_dir.lstat()
+    if not stat.S_ISDIR(metadata.st_mode) or metadata.st_uid != os.geteuid() or metadata.st_mode & 0o077:
+        raise PermissionError('Disk measurements require a private cache directory')
+    max_age = 900 if mode == 'storage' else (60 if refresh else 300)
+    cache_file = cache_dir / f'{mode}.json'
+    # All clients and both disk measurement modes share the same host lock.
+    with (cache_dir / 'scan.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            cached = json.loads(cache_file.read_text())
+            age = time.monotonic() - cached['collectedAt']
+            if 0 <= age < max_age:
+                return cached['value']
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        value = measure()
+        with tempfile.NamedTemporaryFile(mode='w', dir=cache_dir, delete=False) as temporary:
+            path = Path(temporary.name)
+            try:
+                json.dump({'collectedAt': time.monotonic(), 'value': value}, temporary)
+                temporary.close()
+                path.replace(cache_file)
+            finally:
+                path.unlink(missing_ok=True)
+        return value
+
+
 def collect(mode):
     root = HOME / ('dev-projects' if GROUP == 'dev' else 'magnat')
     paths = project_paths(root)
@@ -541,4 +575,10 @@ def collect(mode):
             'dockerPortsAvailable': docker_ports_available, 'projects': inventory}
 
 
-print(json.dumps(collect(sys.argv[2] if len(sys.argv) > 2 else None), ensure_ascii=True))
+mode = sys.argv[2] if len(sys.argv) > 2 else None
+if GROUP == 'dev' and os.geteuid() == 0 and mode in {'storage', 'project-disks'}:
+    refresh = len(sys.argv) > 3 and sys.argv[3] == 'refresh'
+    value = cached_disk_measurement(Path('/run/dev-check-disk-metrics-v1'), mode, refresh, lambda: collect(mode))
+else:
+    value = collect(mode)
+print(json.dumps(value, ensure_ascii=True))

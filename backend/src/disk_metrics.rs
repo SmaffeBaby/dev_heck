@@ -246,17 +246,20 @@ async fn collect(app: &App, environment: Environment) {
     let mut next_project = Instant::now();
     let mut next_storage = next_project + CHANGE_DELAY;
     let mut last_project = next_project;
+    let mut refresh_projects = false;
     loop {
         tokio::select! {
             biased;
             _ = host.refresh.notified() => {
+                refresh_projects = true;
                 next_project = next_project.min((last_project + MIN_PROJECT_PERIOD).max(Instant::now() + CHANGE_DELAY));
             }
             _ = sleep_until(next_project) => {
                 last_project = Instant::now();
-                if let Err(error) = collect_projects(app, environment, &mut projects).await {
+                if let Err(error) = collect_projects(app, environment, &mut projects, refresh_projects).await {
                     tracing::debug!(%error, host = environment.as_str(), "project disk measurements unavailable");
                 }
+                refresh_projects = false;
                 next_project = Instant::now() + PROJECT_PERIOD;
             }
             _ = sleep_until(next_storage) => {
@@ -273,15 +276,24 @@ async fn collect_projects(
     app: &App,
     environment: Environment,
     snapshot: &mut Snapshot<'_>,
+    refresh: bool,
 ) -> Result<(), BoxError> {
     let collected_at = timestamp_ms();
+    let mut args = vec![environment.as_str(), "project-disks"];
+    if refresh && environment == Environment::Dev {
+        args.push("refresh");
+    }
     let raw = app
         .remote
         .json(
             environment,
             Script::Inventory,
-            &[environment.as_str(), "project-disks"],
-            105,
+            &args,
+            if environment == Environment::Dev {
+                360
+            } else {
+                105
+            },
             true,
         )
         .await?;

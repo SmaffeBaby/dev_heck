@@ -269,10 +269,14 @@ impl Remote {
         let crm_architecture = call.environment == Environment::Crm
             && call.file == Script::Files
             && call.args == ["crm", "magnat", "architecture", ""];
-        let constrained_storage = call.environment == Environment::Dev
+        let constrained_disk_measurement = call.environment == Environment::Dev
             && call.file == Script::Inventory
-            && call.args == ["dev", "storage"];
-        let runner = if constrained_storage {
+            && call.args.first().is_some_and(|group| group == "dev")
+            && call
+                .args
+                .get(1)
+                .is_some_and(|mode| matches!(mode.as_str(), "storage" | "project-disks"));
+        let runner = if constrained_disk_measurement {
             "sudo -S -p '' -- systemd-run --scope --quiet --property=CPUQuota=30% --property=CPUQuotaPeriodSec=20ms --property=IOWeight=10 -- env HOME=\"$HOME\" nice -n 10 python3"
         } else if matches!(call.file, Script::Publish | Script::PublicSite) || crm_architecture {
             "sudo -S -p '' -- python3"
