@@ -517,7 +517,7 @@ def collect(mode):
     root = HOME / ('dev-projects' if GROUP == 'dev' else 'magnat')
     paths = project_paths(root)
     if mode == 'storage':
-        return storage_inventory(volumes(), paths, root, PASSWORD)
+        return storage_inventory(volumes(), paths, root, PASSWORD, constrained=GROUP == 'dev')
     release = dev_check_release(GROUP, 'dev-check')
     releases = {'dev-check': release} if release else {}
     projects = sorted(set(paths) | {root / name for name in releases})

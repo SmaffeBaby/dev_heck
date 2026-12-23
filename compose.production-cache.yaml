@@ -2,6 +2,8 @@ services:
   backend:
     environment:
       REDIS_URL: redis://redis:6379/0
+    healthcheck:
+      interval: 30s
     depends_on:
       redis:
         condition: service_healthy

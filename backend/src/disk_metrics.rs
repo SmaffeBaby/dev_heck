@@ -327,7 +327,11 @@ async fn collect_storage(
             environment,
             Script::Inventory,
             &[environment.as_str(), "storage"],
-            90,
+            if environment == Environment::Dev {
+                360
+            } else {
+                90
+            },
             true,
         )
         .await?

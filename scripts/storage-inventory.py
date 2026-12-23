@@ -121,14 +121,15 @@ def storage_records(stream):
             yield record.split(b'\t', 5)
 
 
-def measure_image_layers(path, device, nested, password):
+def measure_image_layers(path, device, nested, password, timeout_seconds):
     args = ['sh', '-c', '''
         [ -d "$1" ] || exit 0
         [ "$(stat -c %d -- "$1")" = "$2" ] || exit 0
         path=$1
-        shift 2
-        exec timeout --kill-after=1s 24s nice -n 15 du -x -B1 -0 --max-depth=1 "$@" -- "$path"
-    ''', 'storage', path, str(device), *['--exclude=' + find_literal(target) for target in nested]]
+        timeout_seconds=$3
+        shift 3
+        exec timeout --kill-after=1s "$timeout_seconds" nice -n 15 du -x -B1 -0 --max-depth=1 "$@" -- "$path"
+    ''', 'storage', path, str(device), str(timeout_seconds), *['--exclude=' + find_literal(target) for target in nested]]
     for elevated in (True, False):
         prefix = ['sudo', '-S', '-p', '', '--'] if elevated else []
         result = subprocess.run([*prefix, *args], input=password.encode() if elevated else b'',
@@ -145,7 +146,7 @@ def measure_image_layers(path, device, nested, password):
     return 0, False
 
 
-def scan_storage(path, mounts, projects, project_root, docker_root, trash, swap_files, password, pool):
+def scan_storage(path, mounts, projects, project_root, docker_root, trash, swap_files, password, pool, timeout_seconds):
     device = os.stat(path).st_dev
     device_bytes = str(device).encode('ascii')
     device_id = f'{os.major(device)}:{os.minor(device)}'
@@ -157,8 +158,8 @@ def scan_storage(path, mounts, projects, project_root, docker_root, trash, swap_
                       location == target or storage_relative(location, target)
                   ) for _, target in mounts
               )]
-    measurements = [pool.submit(measure_image_layers, layer, device, nested, password) for layer in layers]
-    args = ['timeout', '--kill-after=1s', '24s', 'nice', '-n', '10', 'find', path, '-xdev']
+    measurements = [pool.submit(measure_image_layers, layer, device, nested, password, timeout_seconds) for layer in layers]
+    args = ['timeout', '--kill-after=1s', str(timeout_seconds), 'nice', '-n', '10', 'find', path, '-xdev']
     if nested or layers:
         tests = [argument for target in [*nested, *layers] for argument in ('-path', find_literal(target), '-o')]
         args.extend(['(', *tests[:-1], ')', '-prune', '-o'])
@@ -234,7 +235,7 @@ def scan_storage(path, mounts, projects, project_root, docker_root, trash, swap_
     return None
 
 
-def storage_inventory(disks, project_paths, root, password):
+def storage_inventory(disks, project_paths, root, password, constrained=False):
     if not disks:
         return {}
     project_root = str(root)
@@ -253,12 +254,16 @@ def storage_inventory(disks, project_paths, root, password):
     except OSError:
         pass
 
+    timeout_seconds = 180 if constrained else 24
+
     def scan(disk):
         path = disk['path']
         try:
-            return path, scan_storage(path, mounts, projects, project_root, docker_root, trash, swap_files, password, layers)
+            return path, scan_storage(path, mounts, projects, project_root, docker_root, trash, swap_files, password, layers, timeout_seconds)
         except (OSError, ValueError):
             return path, None
 
-    with ThreadPoolExecutor(max_workers=3) as layers, ThreadPoolExecutor(max_workers=min(4, len(disks))) as pool:
+    layer_workers = 1 if constrained else 3
+    disk_workers = 1 if constrained else min(4, len(disks))
+    with ThreadPoolExecutor(max_workers=layer_workers) as layers, ThreadPoolExecutor(max_workers=disk_workers) as pool:
         return dict(pool.map(scan, disks))

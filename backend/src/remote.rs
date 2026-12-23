@@ -269,12 +269,16 @@ impl Remote {
         let crm_architecture = call.environment == Environment::Crm
             && call.file == Script::Files
             && call.args == ["crm", "magnat", "architecture", ""];
-        let runner =
-            if matches!(call.file, Script::Publish | Script::PublicSite) || crm_architecture {
-                "sudo -S -p '' -- python3"
-            } else {
-                "python3"
-            };
+        let constrained_storage = call.environment == Environment::Dev
+            && call.file == Script::Inventory
+            && call.args == ["dev", "storage"];
+        let runner = if constrained_storage {
+            "sudo -S -p '' -- systemd-run --scope --quiet --property=CPUQuota=30% --property=CPUQuotaPeriodSec=20ms --property=IOWeight=10 -- env HOME=\"$HOME\" nice -n 10 python3"
+        } else if matches!(call.file, Script::Publish | Script::PublicSite) || crm_architecture {
+            "sudo -S -p '' -- python3"
+        } else {
+            "python3"
+        };
         let arguments = call
             .args
             .iter()
