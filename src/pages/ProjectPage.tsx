@@ -84,7 +84,7 @@ function ProjectPageContent({ email, host, project, metadata, siteUrl, servers, 
                   <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'containers' }}>К контейнерам</Link>
                 </p>
               )}
-              {tab === 'overview' && <ProjectOverview project={project} environment={host.id} websiteUrl={publishedUrl ?? siteUrl} ramTotalBytes={host.memory?.totalBytes} />}
+              {tab === 'overview' && <ProjectOverview project={project} environment={host.id} websiteUrl={publishedUrl ?? siteUrl} ramTotalBytes={host.memory?.totalBytes} cpuInfo={host.cpuInfo} />}
               {tab === 'git' && <ProjectGit key={`${host.id}/${projectName}`} environment={host.id} project={projectName} />}
               {tab === 'containers' && <ProjectContainers actions={actions} project={project} />}
               {tab === 'releases' && <ProjectReleases environment={host.id} project={project.name} />}

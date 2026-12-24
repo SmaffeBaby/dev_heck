@@ -1,3 +1,4 @@
+import { cpuDetails } from '../../utils/shared/cpu'
 import { ChevronDown, Cpu, HardDrive, MemoryStick, Server } from 'lucide-react'
 import type { Host } from '../../types/shared/inventory'
 import { bytes } from '../../utils/shared/formatBytes'
@@ -41,6 +42,7 @@ export function VirtualMachineCard({ host }: { host: Host }) {
             <strong>{host.cpuPercent === null ? '—' : `${magnitude.format(host.cpuPercent)}%`}</strong>
           </div>
           {host.cpuPercent !== null && <CapacityBar used={host.cpuPercent} total={100} label={`Загрузка CPU ${host.hostname}`} />}
+          {host.cpuInfo?.cores && <p className="cpu-details">{cpuDetails(host.cpuInfo, host.cpuPercent)}</p>}
         </div>
       )}
       {host.disks.length > 1 && (

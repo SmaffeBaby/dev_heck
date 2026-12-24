@@ -1,3 +1,4 @@
+import os
 import re
 import time
 from pathlib import Path
@@ -7,6 +8,18 @@ def server_memory():
     text = Path('/proc/meminfo').read_text()
     memory = {key: int(value) * 1024 for key, value in re.findall(r'^(MemTotal|MemAvailable):\s+(\d+)', text, re.M)}
     return {'totalBytes': memory['MemTotal'], 'usedBytes': memory['MemTotal'] - memory['MemAvailable']}
+
+
+def cpu_info():
+    # A guest sees vCPUs. Some hypervisors expose only the nominal clock.
+    try:
+        info = Path('/proc/cpuinfo').read_text(errors='replace')
+    except OSError:
+        info = ''
+    cores = len(re.findall(r'(?m)^processor\s*:', info)) or os.cpu_count()
+    mhz = [float(value) for value in re.findall(r'(?m)^cpu MHz\s*:\s*([0-9]+(?:\.[0-9]+)?)', info)
+           if float(value) > 0]
+    return {'cores': cores, 'frequencyMHz': round(sum(mhz) / len(mhz)) if mhz else None}
 
 
 def cpu_times():

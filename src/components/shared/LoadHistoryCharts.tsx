@@ -1,3 +1,5 @@
+import { cpuDetails, cpuUsage } from '../../utils/shared/cpu'
+import type { Host } from '../../types/shared/inventory'
 import { defineChart, lineY } from '@tanstack/charts'
 import { Chart } from '@tanstack/charts/react'
 import { scaleLinear } from '@tanstack/charts/scales/linear'
@@ -19,7 +21,7 @@ const metrics = [
 ] as const
 
 interface Sample { id: string; time: number; cpuPercent: number | null; ram: number | null }
-interface Series { id: string; label: string; color: string }
+interface Series { id: string; label: string; color: string; cpuInfo?: Host['cpuInfo'] }
 interface Props {
   samples: Sample[]
   series: Series[]
@@ -27,16 +29,24 @@ interface Props {
   isError: boolean
   ramUnit: 'percent' | 'bytes'
   ramTotalBytes?: number
+  cpuInfo?: Host['cpuInfo']
   description?: string
   controls?: ReactNode
   selection?: ReactNode
   emptyMessage?: string
 }
 
-export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit, ramTotalBytes,
+export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit, ramTotalBytes, cpuInfo,
   description = 'Замеры раз в минуту · МСК', controls, selection, emptyMessage = 'За выбранный период пока нет замеров.' }: Props) {
   const [hours, setHours] = useState(1)
   const titleId = useId()
+  const latestCpu = useMemo(() => {
+    const latest = new Map<string, Sample>()
+    for (const sample of samples) {
+      if (sample.time > (latest.get(sample.id)?.time ?? 0)) latest.set(sample.id, sample)
+    }
+    return latest
+  }, [samples])
   const charts = useMemo(() => {
     const cutoff = updatedAt - hours * hour
     const readings = samples.filter(sample => sample.time >= cutoff).sort((a, b) => a.time - b.time)
@@ -45,7 +55,7 @@ export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit
         ...line,
         points: readings.flatMap(sample => {
           const value = sample[metric.key]
-          return sample.id === line.id && value !== null ? [{ time: new Date(sample.time), value }] : []
+          return sample.id === line.id && value !== null ? [{ time: new Date(sample.time), value, cores: (line.cpuInfo ?? cpuInfo)?.cores }] : []
         }),
       })).filter(line => line.points.length > 0)
       const earliest = Math.min(...visibleSeries.map(line => line.points[0].time.getTime()), updatedAt - 4 * machineSampleInterval)
@@ -94,13 +104,16 @@ export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit
             use: tooltip,
             items: [
               { channel: 'x', label: 'Дата и время', text: point => tooltipDate.format(point.datum.time) },
-              { channel: 'y', label: 'Использование', text: point => format(point.datum.value) },
+              { channel: 'y', label: 'Использование', text: ({ datum }) => {
+                if (metric.key !== 'cpuPercent' || !datum.cores) return format(datum.value)
+                return format(datum.value) + ' · ' + cpuUsage(datum.cores, datum.value)
+              } },
             ],
           },
         }),
       }
     })
-  }, [samples, series, updatedAt, hours, ramUnit, ramTotalBytes])
+  }, [samples, series, updatedAt, hours, ramUnit, ramTotalBytes, cpuInfo])
 
   return (
     <section className="machine-history" aria-labelledby={titleId}>
@@ -127,7 +140,10 @@ export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit
           <div className="machine-card machine-chart" key={key}>
             <h4><Icon size={16} aria-hidden="true" /> {title}</h4>
             <ul aria-label="Ряды данных" className="machine-chart-legend">
-              {series.map(item => <li key={item.id}><span style={{ backgroundColor: item.color }} />{item.label}</li>)}
+              {series.map(item => <li key={item.id}><span style={{ backgroundColor: item.color }} />{item.label}
+                {key === 'cpuPercent' && (item.cpuInfo ?? cpuInfo)?.cores && (
+                  <small className="cpu-details">{cpuDetails(item.cpuInfo ?? cpuInfo, latestCpu.get(item.id)?.cpuPercent ?? null)}</small>
+                )}</li>)}
             </ul>
             {hasData
               ? <Chart height={220} definition={definition} ariaLabel={title} />

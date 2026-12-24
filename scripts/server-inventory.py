@@ -448,7 +448,7 @@ def project_container_disks(paths):
         return {}
     ids = listing.stdout.split()
     if not ids:
-        return dict.fromkeys(paths, 0)
+        return {path: {'containerBytes': 0} for path in paths}
     inspected = run(['docker', 'inspect', '--type', 'container', '--format', CONTAINER_METADATA_FORMAT, *ids], elevated)
     if inspected.returncode:
         return {}
@@ -463,8 +463,21 @@ def project_container_disks(paths):
         sizes, images = measure_container_disks(set().union(*selected.values()),
                                                 lambda args, timeout: run(['docker', *args], elevated, timeout))
     except (RuntimeError, ValueError):
-        return {path: 0 for path, ids in selected.items() if not ids}
-    return {path: total_container_disk(ids, sizes, images) for path, ids in selected.items()}
+        return {path: {'containerBytes': 0} for path, ids in selected.items() if not ids}
+    names = {container['id']: name for name, container in metadata.items()}
+    result = {}
+    for path, ids in selected.items():
+        # A shared image contributes only once, even when it has multiple replicas.
+        consumers = {}
+        for container_id in sorted(ids):
+            image = sizes[container_id][0]
+            consumers.setdefault(image, []).append(names[container_id])
+        parts = [{'name': ', '.join(sorted(users)), 'bytes': images[image]} for image, users in consumers.items()]
+        result[path] = {
+            'containerBytes': total_container_disk(ids, sizes, images),
+            'containerImages': parts,
+        }
+    return result
 
 
 def project_disks(paths, releases):
@@ -474,7 +487,7 @@ def project_disks(paths, releases):
     timeout = 60 if constrained else 18
     with concurrent.futures.ThreadPoolExecutor(max_workers=1 if constrained else 3) as pool:
         directories = list(pool.map(lambda path: directory_disk(path, timeout), actual_paths))
-    return {str(path): {'directory': directory, 'containerBytes': container_sizes.get(path)}
+    return {str(path): {'directory': directory, **container_sizes.get(path, {'containerBytes': None})}
             for path, directory in zip(actual_paths, directories)}
 
 
@@ -595,7 +608,7 @@ def collect(mode):
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         inventory = list(pool.map(lambda path: project(path, rows, releases), projects))
     metrics = {} if mode == 'metadata' else machine_metrics()
-    return {'hostname': socket.gethostname(), 'available': True, 'disks': volumes(),
+    return {'hostname': socket.gethostname(), 'cpuInfo': cpu_info(), 'available': True, 'disks': volumes(),
             **metrics,
             'dockerPortsAvailable': docker_ports_available, 'projects': inventory}
 

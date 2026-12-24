@@ -77,6 +77,11 @@ impl Script {
                 "public-site-container.py",
                 "publish-public-project.py",
             ],
+            Self::Containers if args.get(2).is_some_and(|action| action == "delete-release") => &[
+                "project-containers.py",
+                "project-release-storage.py",
+                "delete-release.py",
+            ],
             Self::Containers
                 if args
                     .get(2)
@@ -284,11 +289,15 @@ impl Remote {
                 .args
                 .get(1)
                 .is_some_and(|mode| matches!(mode.as_str(), "storage" | "project-disks"));
+        let delete_release = call.file == Script::Containers
+            && matches!(call.args.as_slice(), [env, _, action, _]
+                if env == call.environment.as_str() && action == "delete-release");
         let runner = if constrained_disk_measurement {
             "sudo -S -p '' -- systemd-run --scope --quiet --property=CPUQuota=30% --property=CPUQuotaPeriodSec=20ms --property=IOWeight=10 -- env HOME=\"$HOME\" nice -n 10 python3"
         } else if matches!(call.file, Script::Publish | Script::PublicSite)
             || crm_architecture
             || photobank_read
+            || delete_release
         {
             "sudo -S -p '' -- python3"
         } else {

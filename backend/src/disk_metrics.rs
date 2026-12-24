@@ -44,6 +44,14 @@ type ProjectDisks = BTreeMap<String, ProjectDisk>;
 struct ProjectDisk {
     directory: Option<Directory>,
     container_bytes: Option<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    container_images: Vec<DiskImage>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct DiskImage {
+    name: String,
+    bytes: u64,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -98,6 +106,20 @@ impl DiskMetrics {
                             json!(directory.is_some_and(|directory| directory.partial));
                         project["containerDiskBytes"] =
                             json!(disk.and_then(|disk| disk.container_bytes));
+                        project["containerDiskImages"] =
+                            json!(disk.map(|disk| &disk.container_images));
+                        // Only expose immediate folder names, never absolute host paths.
+                        if let Some(directory) = directory {
+                            let parts = directory
+                                .components
+                                .iter()
+                                .filter_map(|(path, size)| {
+                                    let name = std::path::Path::new(path).file_name()?.to_str()?;
+                                    Some(json!({"name": name, "bytes": size}))
+                                })
+                                .collect::<Vec<_>>();
+                            project["diskDirectories"] = json!(parts);
+                        }
                         if let Some(components) = project["components"].as_array_mut() {
                             for component in components
                                 .iter_mut()
@@ -311,6 +333,7 @@ fn merge_projects(current: &mut ProjectDisks, mut incoming: ProjectDisks) {
             }
             if new.container_bytes.is_none() {
                 new.container_bytes = old.container_bytes;
+                new.container_images = std::mem::take(&mut old.container_images);
             }
         }
     }

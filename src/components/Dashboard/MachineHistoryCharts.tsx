@@ -15,7 +15,7 @@ export default function MachineHistoryCharts({ hosts }: { hosts: Host[] }) {
     const reading = scope === 'machine' ? sample : sample.containerLoad?.[scope]
     return { id: sample.id, time: sample.time, cpuPercent: reading?.cpuPercent ?? null, ram: reading?.ramPercent ?? null }
   }), [data, scope])
-  const series = useMemo(() => hosts.map(host => ({ id: host.id, label: host.hostname, color: colors[host.id] })), [hosts])
+  const series = useMemo(() => hosts.map(host => ({ id: host.id, label: host.hostname, cpuInfo: host.cpuInfo, color: colors[host.id] })), [hosts])
 
   if (isPending) return <MachineHistoryLoading />
   return <LoadHistoryCharts samples={samples} series={series} updatedAt={dataUpdatedAt} isError={isError} ramUnit="percent"

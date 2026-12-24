@@ -6,10 +6,10 @@ from pathlib import Path
 
 
 RELEASE_REPOSITORIES = {
-    ('dev', 'dev-check'): {'dev-check-production-frontend', 'dev-check-production-backend'},
-    ('dev', 'photobank'): {'photobank-dev-frontend', 'photobank-dev-backend'},
+    ('dev', 'dev-check'): {'dev-check-production-backend', 'dev-check-production-frontend', 'dev-check-production-website-browser'},
+    ('dev', 'photobank'): {'photobank-dev-frontend', 'photobank-dev-backend', 'photobank-dev-backend-rust', 'photobank-dev-face-search'},
     ('dev', 'spief_connect'): {'spief-connect-frontend', 'spief-connect-backend'},
-    ('crm', 'magnat'): {'magnat-password-app'},
+    ('crm', 'magnat'): {'magnat-password-app', 'magnat-password-backend', 'magnat-password-metrics'},
 }
 MAGNAT_DEPLOYMENT = Path('/var/lib/magnat-deploy')
 RELEASE_TAG = re.compile(r'[0-9a-f]{7,40}(?:-[0-9a-f]{7,40})?|v?\d+\.\d+\.\d+(?:[-.][\w.-]+)?|release-[\w.-]+')
@@ -45,7 +45,11 @@ def release_folders(path, roots, password, magnat_deployment=False):
     directory = deployment or path / 'releases'
     if deployment is None and (directory.is_symlink() or not directory.is_dir()):
         return {}, None, deployment
-    privileged = password if deployment is not None else None
+    folders, current = read_release_state(directory, password if deployment else None, magnat_deployment)
+    return folders, current, deployment
+
+
+def read_release_state(directory, privileged, magnat_deployment):
     listing = release_storage_command(
         ['find', '-P', str(directory), '-mindepth', '1', '-maxdepth', '1', '-type', 'd',
          '!', '-name', '.*', '-printf', r'%f\0%T@\0'], privileged)
@@ -54,12 +58,12 @@ def release_folders(path, roots, password, magnat_deployment=False):
     fields = listing.stdout.split('\0')[:-1]
     folders = {name: (directory / name, float(modified)) for name, modified in zip(fields[::2], fields[1::2])}
     if magnat_deployment:
-        return folders, magnat_current_release(password), deployment
+        return folders, magnat_current_release(privileged)
     pointer = directory.parent / 'current'
     target = release_storage_command(['readlink', '--', str(pointer)], privileged)
     active = pointer.parent / target.stdout.rstrip('\n')
     current = active.name if not target.returncode and active.parent == directory and active.name in folders else None
-    return folders, current, deployment
+    return folders, current
 
 
 def release_directory_size(path, password=None):
@@ -73,18 +77,82 @@ def release_directory_size(path, password=None):
     return None
 
 
-def release_images(project, environment, folders, password):
+def release_docker(args, password=None):
+    result = release_storage_command(['docker', *args], password, timeout=20)
+    if result.returncode:
+        raise RuntimeError('Docker metadata unavailable')
+    return result.stdout.splitlines()
+
+
+def release_usage(directory, password):
+    """Check all containers in one batch, including stopped containers."""
+    containers = release_docker(['ps', '-aq', '--no-trunc'], password)
+    directories, images = {}, {}
+    if not containers:
+        return directories, images
+    template = '{{json .Name}}\t{{json .Config.Image}}\t{{json .Mounts}}\t{{json .Config.Labels}}'
+    rows = release_docker(['container', 'inspect', '--format', template, *containers], password)
+    if len(rows) != len(containers):
+        raise RuntimeError('Incomplete Docker inspection')
+    for line in rows:
+        name, image, mounts, labels = map(json.loads, line.split('\t'))
+        name = name.lstrip('/')
+        images[image] = name
+        locations = [mount.get('Source') for mount in mounts or []]
+        for key in ('working_dir', 'config_files', 'environment_file'):
+            locations.extend((labels or {}).get('com.docker.compose.project.' + key, '').split(','))
+        for location in locations:
+            if location and path_belongs_to_project(location, [str(directory)]):
+                relative = Path(location).relative_to(directory)
+                if relative.parts:
+                    directories[relative.parts[0]] = name
+    return directories, images
+
+
+def release_protection(version, current, rollback, usage, references):
+    if version == current:
+        return 'Текущий релиз'
+    if not current:
+        return 'Активная версия неизвестна'
+    if version == rollback:
+        return 'Резерв для отката'
+    if usage is None:
+        return 'Не удалось проверить контейнеры'
+    directories, images = usage
+    container = directories.get(version) or next((images[ref] for ref in references if ref in images), None)
+    if container:
+        return f'Используется контейнером {container}'
+    if not re.fullmatch(r'[0-9a-f]{40}', version):
+        return 'Нестандартная версия'
+    return None
+
+
+def rollback_release(folders, current):
+    if current not in folders:
+        return None
+    # Ignore newer staged builds when selecting the previous release.
+    return max((tag for tag in folders if re.fullmatch(r'[0-9a-f]{40}', tag)
+                and folders[tag][1] < folders[current][1]), key=lambda tag: folders[tag][1], default=None)
+
+
+def release_image_tags(project, environment, folders, password):
     repositories = RELEASE_REPOSITORIES.get((environment, project), set())
     project_repositories = {project, project + '-frontend', project + '-backend'}
-    result = docker(['image', 'ls', '--no-trunc', '--format', '{{.ID}}\t{{.Repository}}\t{{.Tag}}'], password)
-    if result.returncode:
-        raise RuntimeError('Docker images unavailable')
-    images_by_release = {}
-    for line in result.stdout.splitlines():
+    rows = release_docker(['image', 'ls', '--no-trunc', '--format', '{{.ID}}\t{{.Repository}}\t{{.Tag}}'], password)
+    tags = {}
+    for line in rows:
         image, repository, tag = line.split('\t')
         if ((repository in repositories and RELEASE_TAG.fullmatch(tag))
                 or (tag in folders and repository in repositories | project_repositories)):
-            images_by_release.setdefault(tag, {}).setdefault(image, f'{repository}:{tag}')
+            tags.setdefault(tag, {})[f'{repository}:{tag}'] = image
+    return tags
+
+
+def release_images(tags, password):
+    images_by_release = {}
+    for tag, references in tags.items():
+        for reference, image in references.items():
+            images_by_release.setdefault(tag, {}).setdefault(image, reference)
     image_ids = {image for refs in images_by_release.values() for image in refs}
     sizes = {}
     if image_ids:
@@ -125,9 +193,10 @@ def project_release_storage(path, roots, project, environment, password):
         used_password = password
     images_available = True
     try:
-        images = release_images(project, environment, folders, used_password)
+        references = release_image_tags(project, environment, folders, used_password)
+        images = release_images(references, used_password)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
-        images, images_available = {}, False
+        references, images, images_available = {}, {}, False
     cache_roots = {path}
     if current in folders:
         cache_roots.add(folders[current][0])
@@ -168,11 +237,22 @@ def project_release_storage(path, roots, project, environment, password):
         sizes = dict(zip(paths, pool.map(release_directory_size, paths, paths.values())))
 
     releases = []
+    rollback = rollback_release(folders, current)
+    managed = deployment is not None and (environment, project) in RELEASE_REPOSITORIES
+    usage = None
+    if managed and current in folders and images_available:
+        try:
+            usage = release_usage(deployment, used_password)
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+            # An incomplete inspection must never enable deletion.
+            pass
     for tag in tags:
+        protection = release_protection(tag, current, rollback, usage, references.get(tag, {})) if managed else None
         directory = None
         if tag in folders:
             folder = folders[tag][0]
             directory = {'name': str(folder), 'bytes': sizes[folder]}
-        releases.append({'version': tag, 'current': tag == current, 'directory': directory, 'images': images.get(tag, [])})
+        releases.append({'version': tag, 'current': tag == current, 'directory': directory, 'images': images.get(tag, []),
+                         'deletable': managed and protection is None, 'protection': protection})
     cache.extend({'name': str(folder), 'bytes': sizes[folder], 'approximate': False} for folder in sorted(cache_paths))
     return {'releases': releases, 'caches': cache, 'imagesAvailable': images_available, 'buildkitAvailable': buildkit_available}

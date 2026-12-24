@@ -1,6 +1,7 @@
+import { ProjectStorageChart } from './ProjectStorageChart'
 import { FolderOpen, HardDrive, MemoryStick } from 'lucide-react'
 import { lazy, Suspense } from 'react'
-import type { Environment, Project } from '../../types/shared/inventory'
+import type { Environment, Host, Project } from '../../types/shared/inventory'
 import { bytes } from '../../utils/shared/formatBytes'
 import { MachineHistoryLoading } from '../Dashboard/DashboardLoading'
 import { DockerIcon } from '../shared/DockerIcon'
@@ -15,9 +16,10 @@ interface Props {
   environment: Environment
   websiteUrl?: string
   ramTotalBytes?: number
+  cpuInfo?: Host['cpuInfo']
 }
 
-export function ProjectOverview({ project, environment, websiteUrl, ramTotalBytes }: Props) {
+export function ProjectOverview({ project, environment, websiteUrl, ramTotalBytes, cpuInfo }: Props) {
   return (
     <>
       <section className="summary-grid" aria-label="Ресурсы проекта">
@@ -36,8 +38,9 @@ export function ProjectOverview({ project, environment, websiteUrl, ramTotalByte
       </section>
       <ProjectWebsiteMetrics environment={environment} project={project.name} url={websiteUrl} />
       <Suspense fallback={<MachineHistoryLoading />}>
-        <ProjectHistoryCharts environment={environment} project={project.name} ramTotalBytes={ramTotalBytes} services={project.services} />
+        <ProjectHistoryCharts environment={environment} project={project.name} ramTotalBytes={ramTotalBytes} cpuInfo={cpuInfo} services={project.services} />
       </Suspense>
+      <ProjectStorageChart project={project} />
       <section className="project-info-card dash-section">
         <h2><FolderOpen size={18} /> Компоненты проекта</h2>
         {project.components.length ? (

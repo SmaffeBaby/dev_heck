@@ -55,6 +55,8 @@ export interface Project extends Component {
   hasPreview: boolean
   publishedUrl?: string
   diskPartial: boolean
+  containerDiskImages?: { name: string; bytes: number }[] | null
+  diskDirectories?: { name: string; bytes: number }[]
   containerDiskBytes?: number | null
   memoryBytes: number | null
   memoryPartial: boolean
@@ -71,6 +73,7 @@ export interface Host {
   disks: Disk[]
   storage?: Record<string, DiskStorage | null>
   memory: { totalBytes: number; usedBytes: number } | null
+  cpuInfo?: { cores: number | null; frequencyMHz: number | null }
   cpuPercent: number | null
   dockerPortsAvailable: boolean
   projects: Project[]

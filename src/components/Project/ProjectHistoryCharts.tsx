@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { projectHistoryQuery } from '../../queries/project'
-import type { Environment, Service } from '../../types/shared/inventory'
+import type { Environment, Host, Service } from '../../types/shared/inventory'
 import type { ContainerLoadSample } from '../../types/shared/machineHistory'
 import { MachineHistoryLoading } from '../Dashboard/DashboardLoading'
 import { LoadHistoryCharts } from '../shared/LoadHistoryCharts'
@@ -10,6 +10,7 @@ interface Props {
   environment: Environment
   project: string
   ramTotalBytes?: number
+  cpuInfo?: Host['cpuInfo']
   services: Service[]
 }
 
@@ -25,7 +26,7 @@ function sumMetric(containers: ContainerLoadSample[], key: 'cpuPercent' | 'ramBy
   return key === 'cpuPercent' ? Math.min(100, total) : total
 }
 
-export default function ProjectHistoryCharts({ environment, project, ramTotalBytes, services }: Props) {
+export default function ProjectHistoryCharts({ environment, project, ramTotalBytes, cpuInfo, services }: Props) {
   const { data, dataUpdatedAt, isPending, isError } = useQuery(projectHistoryQuery(environment, project))
   const [scope, setScope] = useState<Scope>('all')
   const [selected, setSelected] = useState<string[]>([])
@@ -63,7 +64,7 @@ export default function ProjectHistoryCharts({ environment, project, ramTotalByt
   if (isPending) return <MachineHistoryLoading />
   return (
     <LoadHistoryCharts samples={samples} series={series} updatedAt={dataUpdatedAt} isError={isError}
-      ramUnit="bytes" ramTotalBytes={ramTotalBytes} description="Контейнеры проекта · CPU в процентах от мощности ВМ · Замеры раз в минуту, МСК"
+      ramUnit="bytes" ramTotalBytes={ramTotalBytes} cpuInfo={cpuInfo} description="Контейнеры проекта · CPU в процентах от мощности ВМ · Замеры раз в минуту, МСК"
       emptyMessage={scope === 'selected' && !selectedNames.length ? 'Выберите контейнеры для сравнения.' : scope === 'all' ? undefined : 'Детализация контейнеров появится после новых замеров.'}
       controls={
         <select className="machine-history-select" aria-label="Контейнеры для графиков" value={scope}

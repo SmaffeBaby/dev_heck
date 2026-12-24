@@ -6,6 +6,8 @@ export interface ReleaseStorageEntry {
 export interface ProjectRelease {
   version: string
   current: boolean
+  deletable: boolean
+  protection?: string | null
   directory: ReleaseStorageEntry | null
   images: ReleaseStorageEntry[]
 }
