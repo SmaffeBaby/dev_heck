@@ -33,6 +33,19 @@ def segment(name, protected):
     return name
 
 
+def file_release(environment, name):
+    if environment != 'dev' or name not in PROJECT_DEPLOYMENT_ROOTS:
+        return dev_check_release(environment, name)
+
+    # Deployment switches current atomically. Pin this request to a single commit.
+    releases = Path(PROJECT_DEPLOYMENT_ROOTS[name][0])
+    target = (releases.parent / 'current').readlink()
+    release = releases.parent / target
+    if release.parent != releases or not re.fullmatch(r'[0-9a-f]{40}', release.name):
+        raise FileError(4)
+    return release
+
+
 def project_directory(stack, environment, name, release, home_path):
     if release is not None:
         root = os.open(release, DIRECTORY)
@@ -159,7 +172,9 @@ def save_text(directory, name, project_mount):
 
 def main():
     environment, name, action, path = sys.argv[1:]
-    release = dev_check_release(environment, name)
+    if environment == 'dev' and name in PROJECT_DEPLOYMENT_ROOTS and action == 'save':
+        raise FileError(5)
+    release = file_release(environment, name)
     protected = environment == 'crm' or release is not None
     parts = [segment(part, protected) for part in path.split('/')] if path else []
     if action not in {'list', 'read', 'save', 'architecture'} or (action in {'read', 'save'} and not parts):

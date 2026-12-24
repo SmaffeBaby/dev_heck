@@ -264,21 +264,32 @@ impl Remote {
             .await?
             .join("\n");
         if call.file == Script::Metrics {
-            script.push_str("\nimport json\nprint(json.dumps(machine_metrics()))");
+            script.push_str("\nimport json\nprint(json.dumps(history_metrics()))");
         }
         let crm_architecture = call.environment == Environment::Crm
             && call.file == Script::Files
             && call.args == ["crm", "magnat", "architecture", ""];
-        let constrained_disk_measurement = call.environment == Environment::Dev
-            && call.file == Script::Inventory
-            && call.args.first().is_some_and(|group| group == "dev")
+        // The photobank release directory is root-only. Never elevate editor writes.
+        let photobank_read = call.environment == Environment::Dev
+            && call.file == Script::Files
+            && matches!(call.args.as_slice(), [env, name, action, _]
+                if env == "dev" && name == "photobank"
+                    && matches!(action.as_str(), "list" | "read" | "architecture"));
+        let constrained_disk_measurement = call.file == Script::Inventory
+            && call
+                .args
+                .first()
+                .is_some_and(|group| group == call.environment.as_str())
             && call
                 .args
                 .get(1)
                 .is_some_and(|mode| matches!(mode.as_str(), "storage" | "project-disks"));
         let runner = if constrained_disk_measurement {
             "sudo -S -p '' -- systemd-run --scope --quiet --property=CPUQuota=30% --property=CPUQuotaPeriodSec=20ms --property=IOWeight=10 -- env HOME=\"$HOME\" nice -n 10 python3"
-        } else if matches!(call.file, Script::Publish | Script::PublicSite) || crm_architecture {
+        } else if matches!(call.file, Script::Publish | Script::PublicSite)
+            || crm_architecture
+            || photobank_read
+        {
             "sudo -S -p '' -- python3"
         } else {
             "python3"
@@ -297,7 +308,7 @@ impl Remote {
         let (session, password) = Self::connect(call.environment).await?;
         let mut channel = session.channel_open_session().await?;
         channel.exec(true, command).await?;
-        if call.pass_sudo_password {
+        if call.pass_sudo_password || photobank_read {
             channel.data_bytes(format!("{password}\n")).await?;
         } else if let Some(input) = call.input {
             channel.data_bytes(input).await?;

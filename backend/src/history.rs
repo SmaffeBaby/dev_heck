@@ -29,6 +29,45 @@ const SAMPLE_INTERVAL: i64 = 60_000;
 pub const WINDOW: i64 = 24 * 60 * 60_000;
 const MAX_SAMPLES: usize = ((WINDOW / SAMPLE_INTERVAL + 1) as usize) * Environment::ALL.len();
 
+#[derive(Deserialize)]
+struct CpuCounters {
+    boot: String,
+    total: u64,
+    idle: u64,
+}
+
+impl CpuCounters {
+    fn usage_since(&self, previous: &Self) -> Option<f64> {
+        let total = self.total.checked_sub(previous.total)?;
+        let idle = self.idle.checked_sub(previous.idle)?;
+        if self.boot != previous.boot || total == 0 || idle > total {
+            return None;
+        }
+        Some((1000.0 * (total - idle) as f64 / total as f64).round() / 10.0)
+    }
+}
+
+#[test]
+fn history_cpu_uses_the_elapsed_interval_and_rejects_resets() {
+    let reading = |boot: &str, total, idle| CpuCounters {
+        boot: boot.to_owned(),
+        total,
+        idle,
+    };
+    let start = reading("one", 100_000, 20_000);
+    assert_eq!(
+        reading("one", 124_000, 41_600).usage_since(&start),
+        Some(10.0)
+    );
+    assert_eq!(
+        reading("one", 124_000, 20_000).usage_since(&start),
+        Some(100.0)
+    );
+    assert_eq!(reading("two", 124_000, 41_600).usage_since(&start), None);
+    assert_eq!(reading("one", 101_000, 19_000).usage_since(&start), None);
+    assert_eq!(start.usage_since(&start), None);
+}
+
 #[derive(Clone)]
 pub struct History {
     legacy_path: Arc<PathBuf>,
@@ -61,9 +100,10 @@ impl History {
         tokio::spawn(async move {
             let mut ticks = interval(Duration::from_millis(SAMPLE_INTERVAL as u64));
             ticks.set_missed_tick_behavior(MissedTickBehavior::Skip);
+            let mut counters = Environment::ALL.map(|_| None);
             loop {
                 ticks.tick().await;
-                if let Err(error) = history.collect(&app).await {
+                if let Err(error) = history.collect(&app, &mut counters).await {
                     tracing::warn!(%error, "machine history collection failed");
                 }
             }
@@ -184,14 +224,24 @@ impl History {
         Ok(rows.first().map(|row| row.sampled_at))
     }
 
-    async fn collect(&self, app: &App) -> Result<(), BoxError> {
+    async fn collect(
+        &self,
+        app: &App,
+        counters: &mut [Option<CpuCounters>; Environment::ALL.len()],
+    ) -> Result<(), BoxError> {
         let now = timestamp_ms();
         let is_recent =
             |latest: Option<i64>| latest.is_some_and(|time| now - time < SAMPLE_INTERVAL * 9 / 10);
         if is_recent(self.latest(app, now).await?) {
             return Ok(());
         }
-        let samples = join_all(Environment::ALL.map(|id| sample(app, id, now))).await;
+        let samples = join_all(
+            Environment::ALL
+                .into_iter()
+                .zip(counters)
+                .map(|(id, previous)| sample(app, id, now, previous)),
+        )
+        .await;
         let (samples, projects): (Vec<_>, Vec<_>) = samples.into_iter().unzip();
         if let Err(error) = app
             .project_history
@@ -246,7 +296,12 @@ impl History {
     }
 }
 
-async fn sample(app: &App, id: Environment, time: i64) -> (Sample, Option<Reading>) {
+async fn sample(
+    app: &App,
+    id: Environment,
+    time: i64,
+    previous: &mut Option<CpuCounters>,
+) -> (Sample, Option<Reading>) {
     let agent = app.metrics_agents.read(app, id).await;
     let mut values = if let Some(snapshot) = agent
         .as_ref()
@@ -273,10 +328,18 @@ async fn sample(app: &App, id: Environment, time: i64) -> (Sample, Option<Readin
             }
         }
     };
+    let current = serde_json::from_value::<CpuCounters>(values["cpuCounters"].take()).ok();
     if let Some(snapshot) = agent {
         values["memory"] = json!(snapshot.memory);
         values["cpuPercent"] = json!(snapshot.cpu_percent);
+    } else if let Some(counters) = &current {
+        values["cpuPercent"] = json!(
+            previous
+                .as_ref()
+                .and_then(|last| counters.usage_since(last))
+        );
     }
+    *previous = current;
     let projects = values["projectLoad"]
         .as_object()
         .cloned()

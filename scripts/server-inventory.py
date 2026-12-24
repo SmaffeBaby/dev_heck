@@ -308,7 +308,8 @@ def manifest_stack(file, elevated):
     if file.name == 'pom.xml':
         if 'spring-boot' in content:
             result.update({'Java': set(), 'Spring Boot': set()})
-        elif file.parent.joinpath('src/main/java').is_dir() or '<maven.compiler.' in content:
+        elif ('<maven.compiler.' in content
+              or run(['test', '-d', str(file.parent / 'src/main/java')], elevated).returncode == 0):
             result['Java'] = set()
     try:
         for tag, section, dependency in declared_dependencies(file, content):
@@ -327,23 +328,47 @@ def image_stack(image):
     return {tag for token, tag in IMAGE_STACK.items() if token in parts}
 
 
+def stack_source(path, container_rows):
+    if GROUP != 'dev' or path.name != 'photobank':
+        return path, None
+
+    # Both backends ship in the same archive. The running image selects the module.
+    releases = Path(PROJECT_DEPLOYMENT_ROOTS[path.name][0])
+    for row in container_rows or []:
+        labels = (row['metadata'] or {}).get('labels', {})
+        if labels.get('com.docker.compose.service') != 'backend':
+            continue
+        image = re.fullmatch(r'photobank-dev-backend(-rust)?:([0-9a-f]{40})', row['Image'])
+        if image and labels.get('com.docker.compose.project.working_dir') == str(releases / image[2]):
+            inactive = 'photobank-backend-dev' if image[1] else 'photobank-backend-rust'
+            return releases / image[2], inactive
+    return path, None
+
+
 def project(path, container_rows, releases):
     project_name = path.name
     release = releases.get(project_name)
     if release is not None:
         path = release
-    elevated = not os.access(path, os.R_OK | os.X_OK)
-    files = {file: manifest_stack(file, elevated) for file in manifests(path, elevated)}
+    stack_root, inactive = stack_source(path, container_rows)
+    elevated = not os.access(stack_root, os.R_OK | os.X_OK)
+    candidates = manifests(stack_root, elevated)
+    if stack_root != path and not candidates:
+        stack_root = path
+        elevated = not os.access(path, os.R_OK | os.X_OK)
+        candidates = manifests(path, elevated)
+    files = {file: manifest_stack(file, elevated) for file in candidates
+             if file.relative_to(stack_root).parts[0] != inactive}
     evidence = {}
     for file, tags in files.items():
         for tag, dependencies in tags.items():
             source = evidence.setdefault(tag, technology_evidence())
-            source['manifests'].append(str(file.relative_to(path)))
+            source['manifests'].append(str(file.relative_to(stack_root)))
             for section, dependency in dependencies:
                 source['sections'].add(section)
                 source['packages'].add(dependency)
     components = []
-    for child in sorted({file.parent for file in files if file.parent.parent == path}):
+    for child in sorted({file.parent for file in files if file.parent.parent == stack_root}):
         child_files = [file for file in files if file.parent == child]
         if {file.name for file in child_files} <= COMPOSE_FILES | {'Dockerfile'}:
             continue
@@ -445,7 +470,7 @@ def project_container_disks(paths):
 def project_disks(paths, releases):
     actual_paths = [releases.get(path.name, path) for path in paths]
     container_sizes = project_container_disks(actual_paths)
-    constrained = GROUP == 'dev' and os.geteuid() == 0
+    constrained = os.geteuid() == 0
     timeout = 60 if constrained else 18
     with concurrent.futures.ThreadPoolExecutor(max_workers=1 if constrained else 3) as pool:
         directories = list(pool.map(lambda path: directory_disk(path, timeout), actual_paths))
@@ -551,7 +576,7 @@ def collect(mode):
     root = HOME / ('dev-projects' if GROUP == 'dev' else 'magnat')
     paths = project_paths(root)
     if mode == 'storage':
-        return storage_inventory(volumes(), paths, root, PASSWORD, constrained=GROUP == 'dev')
+        return storage_inventory(volumes(), paths, root, PASSWORD, constrained=os.geteuid() == 0)
     release = dev_check_release(GROUP, 'dev-check')
     releases = {'dev-check': release} if release else {}
     projects = sorted(set(paths) | {root / name for name in releases})
@@ -559,7 +584,7 @@ def collect(mode):
         return project_disks(projects, releases)
     rows, docker_ports_available = runtime(mode != 'metadata')
     if mode == 'history':
-        metrics = machine_metrics()
+        metrics = history_metrics()
         project_samples, container_load = project_load(projects, releases, rows, docker_ports_available)
         if container_load is not None:
             total = metrics['memory']['totalBytes']
@@ -576,7 +601,7 @@ def collect(mode):
 
 
 mode = sys.argv[2] if len(sys.argv) > 2 else None
-if GROUP == 'dev' and os.geteuid() == 0 and mode in {'storage', 'project-disks'}:
+if os.geteuid() == 0 and mode in {'storage', 'project-disks'}:
     refresh = len(sys.argv) > 3 and sys.argv[3] == 'refresh'
     value = cached_disk_measurement(Path('/run/dev-check-disk-metrics-v1'), mode, refresh, lambda: collect(mode))
 else:

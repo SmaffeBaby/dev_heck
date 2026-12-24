@@ -280,22 +280,12 @@ async fn collect_projects(
 ) -> Result<(), BoxError> {
     let collected_at = timestamp_ms();
     let mut args = vec![environment.as_str(), "project-disks"];
-    if refresh && environment == Environment::Dev {
+    if refresh {
         args.push("refresh");
     }
     let raw = app
         .remote
-        .json(
-            environment,
-            Script::Inventory,
-            &args,
-            if environment == Environment::Dev {
-                360
-            } else {
-                105
-            },
-            true,
-        )
+        .json(environment, Script::Inventory, &args, 360, true)
         .await?;
     let incoming = serde_json::from_value(raw)?;
     let (value, changed) = {
@@ -339,11 +329,7 @@ async fn collect_storage(
             environment,
             Script::Inventory,
             &[environment.as_str(), "storage"],
-            if environment == Environment::Dev {
-                360
-            } else {
-                90
-            },
+            360,
             true,
         )
         .await?

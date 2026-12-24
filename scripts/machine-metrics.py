@@ -34,3 +34,13 @@ def cpu_percent():
 
 def machine_metrics():
     return {'memory': server_memory(), 'cpuPercent': cpu_percent()}
+
+
+def history_metrics():
+    # The collector keeps the previous reading, so the VM needs no state or sleep.
+    try:
+        total, idle = cpu_times()
+        counters = {'total': total, 'idle': idle, 'boot': Path('/proc/sys/kernel/random/boot_id').read_text().strip()}
+    except (OSError, ValueError, IndexError):
+        return machine_metrics()
+    return {'memory': server_memory(), 'cpuCounters': counters}
