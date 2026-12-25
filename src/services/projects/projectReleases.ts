@@ -31,10 +31,12 @@ export const getProjectReleases = createServerFn({ method: 'GET' })
     throw new Error('Не удалось получить релизы и кэши сборок.')
   })
 
-export const deleteProjectRelease = createServerFn({ method: 'POST' })
-  .validator((input: { environment: Environment; project: string; version: string }) => {
+export const deleteProjectReleases = createServerFn({ method: 'POST' })
+  .validator((input: { environment: Environment; project: string; versions: string[] }) => {
     validateProject(input)
-    if (typeof input.version !== 'string' || !/^[a-f0-9]{40}$/.test(input.version)) {
+    if (!Array.isArray(input.versions) || !input.versions.length
+      || input.versions.some(version => typeof version !== 'string' || !/^[a-f0-9]{40}$/.test(version))
+      || new Set(input.versions).size !== input.versions.length) {
       throw new Error('Некорректная версия релиза.')
     }
     return input
@@ -43,9 +45,9 @@ export const deleteProjectRelease = createServerFn({ method: 'POST' })
     if (!isSameOriginForm(getRequest())) return { error: 'Запрос отклонён. Обновите страницу.' }
     if (!await getCurrentUser()) throw redirect({ to: '/login' })
     const { code, output } = await runRemotePython(data.environment, 'container-actions.py',
-      [data.environment, data.project, 'delete-release', data.version], { timeout: 75, passSudoPassword: true })
+      [data.environment, data.project, 'delete-release', data.versions.join(',')], { timeout: 90, passSudoPassword: true })
     const result = code === 0 ? JSON.parse(output) as { deleted?: boolean; error?: string } : null
-    if (!result?.deleted) return { error: result?.error ?? 'Не удалось удалить релиз. Обновите список.' }
+    if (!result?.deleted) return { error: result?.error ?? 'Не удалось подтвердить удаление. Проверьте список релизов.' }
     await invalidateInventory()
     return { error: null }
   })

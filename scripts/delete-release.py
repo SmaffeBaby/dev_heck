@@ -19,8 +19,9 @@ def release_root(environment, project):
     raise ReleaseBlocked('Проект не поддерживает удаление релизов.')
 
 
-def delete_release(environment, project, version):
-    if (environment, project) not in RELEASE_REPOSITORIES or not re.fullmatch(r'[0-9a-f]{40}', version):
+def delete_releases(environment, project, versions):
+    if ((environment, project) not in RELEASE_REPOSITORIES or not versions or len(set(versions)) != len(versions)
+            or any(not re.fullmatch(r'[0-9a-f]{40}', version) for version in versions)):
         raise ReleaseBlocked('Некорректный идентификатор релиза.')
     root = release_root(environment, project)
     if root.resolve(strict=True) != root:
@@ -36,32 +37,39 @@ def delete_release(environment, project, version):
         folders, current = read_release_state(root, None, environment == 'crm')
         if current not in folders:
             raise ReleaseBlocked('Не удалось определить активный релиз. Удаление отменено.')
-        target = root / version
-        if target.is_symlink() or (target.exists() and not target.is_dir()):
-            raise ReleaseBlocked('Недопустимый каталог релиза.')
-        references = release_image_tags(project, environment, folders, None).get(version, {})
-        if not references and version not in folders:
-            raise ReleaseBlocked('Релиз уже отсутствует. Обновите список.')
-        reason = release_protection(version, current, rollback_release(folders, current),
-                                    release_usage(root, None), references)
-        if reason:
-            raise ReleaseBlocked(reason + '. Удаление отменено.')
+        rollback = rollback_release(folders, current)
+        usage = release_usage(root, None)
+        tags = release_image_tags(project, environment, folders, None)
+        # Validate the entire selection before removing any tags or directories.
+        for version in versions:
+            target = root / version
+            if target.is_symlink() or (target.exists() and not target.is_dir()):
+                raise ReleaseBlocked('Недопустимый каталог релиза.')
+            references = tags.get(version, {})
+            if not references and version not in folders:
+                raise ReleaseBlocked('Релиз уже отсутствует. Обновите список.')
+            reason = release_protection(version, current, rollback, usage, references)
+            if reason:
+                raise ReleaseBlocked(f'{version[:10]} · {reason}. Удаление отменено.')
+
+        references = [ref for version in versions for ref in tags.get(version, {})]
         if references:
             release_docker(['image', 'rm', '--no-prune', *references])
-        if target.is_dir():
-            shutil.rmtree(target)
+        for version in versions:
+            if version in folders:
+                shutil.rmtree(root / version)
 
 
 if __name__ == '__main__':
     try:
-        environment, project, action, version = sys.argv[1:]
+        environment, project, action, selection = sys.argv[1:]
         if action != 'delete-release' or os.geteuid() != 0:
             sys.exit(2)
-        delete_release(environment, project, version)
+        delete_releases(environment, project, selection.split(','))
         print(json.dumps({'deleted': True}))
     except ReleaseBlocked as error:
         print(json.dumps({'error': str(error)}, ensure_ascii=False))
     except BlockingIOError:
         print(json.dumps({'error': 'Идёт развёртывание или удаление. Повторите позже.'}, ensure_ascii=False))
     except (OSError, RuntimeError, ValueError, TypeError, subprocess.SubprocessError):
-        print(json.dumps({'error': 'Не удалось завершить удаление. Обновите список релизов.'}, ensure_ascii=False))
+        print(json.dumps({'error': 'Удаление могло выполниться частично. Проверьте обновлённый список релизов.'}, ensure_ascii=False))

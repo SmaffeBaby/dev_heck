@@ -404,6 +404,13 @@
 .machine-chart-legend .cpu-details { margin: 0; }
 .project-release-row { flex-wrap: wrap; }
 .project-release-row > div:first-child { flex: 1 1 320px; }
+.release-selection, .release-selection label, .release-choice { display: flex; align-items: center; gap: 9px; }
+.release-selection { position: sticky; top: 0; z-index: 1; flex-wrap: wrap; padding-block: 8px; min-height: 52px; background: white; }
+.release-selection label { margin-right: auto; font-size: 13px; font-weight: 650; color: #324d73; }
+.release-selection label, .release-choice { cursor: pointer; }
+.release-selection input, .release-choice input { flex: none; width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+.project-release-row:has(input:checked) { background: #edf4ff; }
+.release-confirm-list { max-height: 32dvh; overflow-y: auto; overflow-wrap: anywhere; font: 12px/1.8 ui-monospace, monospace; }
 .release-controls { display: grid; justify-items: end; gap: 7px; color: #324d73; font-weight: 650; }
 .release-controls button { min-height: 30px; padding: 4px 9px; font-size: 12px; }
 .project-storage-heading { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
