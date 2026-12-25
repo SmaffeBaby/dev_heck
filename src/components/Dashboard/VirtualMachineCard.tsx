@@ -29,7 +29,7 @@ export function VirtualMachineCard({ host }: { host: Host }) {
   const id = useId()
   const disk = host.disks.find(volume => volume.path === '/')
   const { memory, cpuInfo, cpuPercent } = host
-  const hasData = disk || memory || host.available || host.disks.length > 0
+  const hasData = disk || memory || host.available
 
   return (
     <section className="machine-card machine-overview" data-open={open}>
@@ -68,18 +68,6 @@ export function VirtualMachineCard({ host }: { host: Host }) {
                   detail={cpuFrequency(cpuInfo)} />
               )}
             </div>
-          )}
-          {(host.disks.length > 1 || (!disk && host.disks.length > 0)) && (
-            <details className="volume-details">
-              <summary>Все тома <ChevronDown size={14} /></summary>
-              {host.disks.map(volume => (
-                <div className="volume-row" key={volume.path}>
-                  <MeterDial used={volume.usedBytes} total={volume.totalBytes} color={diskColor} />
-                  <code>{volume.path}</code>
-                  <span>{bytes(volume.freeBytes)} из {bytes(volume.totalBytes)} свободно</span>
-                </div>
-              ))}
-            </details>
           )}
           {!host.available && <p className="machine-message">Данные этой ВМ пока недоступны.</p>}
         </div>

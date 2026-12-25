@@ -265,11 +265,6 @@
 .volume-details { margin-top: 8px; border-top: 1px solid #ecf0f5; padding-top: 7px; font-size: 12px; }
 .volume-details summary { display: inline-flex; align-items: center; gap: 3px; color: #335994; cursor: pointer; }
 .volume-details[open] summary svg { transform: rotate(180deg); }
-.volume-row { display: flex; align-items: center; gap: 12px; padding: 4px 0; color: var(--muted); }
-.volume-row code { flex: none; max-width: 40%; color: #324d73; overflow-wrap: anywhere; }
-.volume-row > span:last-child { margin-left: auto; text-align: right; }
-.volume-row .meter-dial { width: 38px; }
-.volume-row .meter-dial strong { display: none; }
 .dash-muted { color: var(--muted); font-weight: 400; }
 
 .projects-panel { overflow: hidden; border: 1px solid var(--line); border-radius: 11px; background: white; }
