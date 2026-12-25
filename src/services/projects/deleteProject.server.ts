@@ -22,7 +22,7 @@ export async function handleDeleteProject(request: Request, name: string) {
     if (result === 'cleanupFailed') {
       return sessionError('Каталог проекта недоступен. Не удалось снять публичную страницу. Повторите запрос или обратитесь к администратору.', 503)
     }
-    return sessionRedirect(`/?removed=${name}#project-removed`)
+    return sessionRedirect(`/?tab=projects&removed=${name}#project-removed`)
   } catch {
     return failure('unavailable')
   }

@@ -15,6 +15,8 @@ export function SidebarServers({ servers }: { servers?: ServerNavigation }) {
   const [projectsOpen, setProjectsOpen] = useState<Partial<Record<Environment, boolean>>>({})
   const searchInput = useRef<HTMLInputElement>(null)
   const treeId = useId()
+  const dashboard = useMatch({ from: '/', shouldThrow: false })
+  const tab = dashboard?.search.tab
   const activeProject = useMatch({ from: '/projects/$environment/$projectName', shouldThrow: false })
   const search = normalizeServerSearch(query)
   const visible = filterServerNavigation(servers ?? [], search)
@@ -47,7 +49,7 @@ export function SidebarServers({ servers }: { servers?: ServerNavigation }) {
       </div>
 
       <div className="sidebar-server-row">
-        <Link className="sidebar-route" to="/" search={previous => ({ removed: previous.removed })} activeOptions={exact}>
+        <Link className="sidebar-route" to="/" search={{ tab }} activeOptions={exact}>
           <LayoutGrid size={18} aria-hidden="true" /><span>Серверы</span>
         </Link>
         <button type="button" className="sidebar-disclosure" aria-label="Список серверов" aria-expanded={serversOpen}
@@ -65,7 +67,7 @@ export function SidebarServers({ servers }: { servers?: ServerNavigation }) {
             <li key={server.id}>
               <div className="sidebar-server-row">
                 <Link className="sidebar-route sidebar-server-link" to="/"
-                  search={previous => ({ server: server.id, removed: previous.removed })} activeOptions={exact}>
+                  search={{ server: server.id, tab }} activeOptions={exact}>
                   <Server size={18} aria-hidden="true" /><span>{server.label}</span>
                   <small>{server.available ? server.projects.length : '—'}</small>
                 </Link>

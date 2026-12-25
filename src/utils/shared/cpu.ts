@@ -8,8 +8,10 @@ export function cpuUsage(cores: number, percent: number | null) {
   return `Занято ${used} из ${cores} vCPU`
 }
 
+export function cpuFrequency(info: Host['cpuInfo']) {
+  return info?.frequencyMHz ? `${decimal.format(info.frequencyMHz / 1000)} ГГц` : 'частота недоступна'
+}
+
 export function cpuDetails(info: Host['cpuInfo'], percent: number | null) {
-  if (!info?.cores) return ''
-  const frequency = info.frequencyMHz ? ` · ${decimal.format(info.frequencyMHz / 1000)} ГГц` : ' · частота недоступна'
-  return cpuUsage(info.cores, percent) + frequency
+  return info?.cores ? `${cpuUsage(info.cores, percent)} · ${cpuFrequency(info)}` : ''
 }

@@ -6,7 +6,8 @@ import type { Environment } from '../types/shared/inventory'
 import { isProjectName } from '../utils/shared/projectName'
 
 export const Route = createFileRoute('/')({
-  validateSearch: (search: Record<string, unknown>): { removed?: string; server?: Environment } => ({
+  validateSearch: (search: Record<string, unknown>): { removed?: string; server?: Environment; tab?: 'projects' | 'backups' } => ({
+    tab: search.tab === 'projects' || search.tab === 'backups' ? search.tab : undefined,
     removed: isProjectName(search.removed) ? search.removed : undefined,
     server: search.server === 'dev' || search.server === 'crm' ? search.server : undefined,
   }),

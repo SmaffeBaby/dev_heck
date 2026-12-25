@@ -1,23 +1,17 @@
 import { Link } from '@tanstack/react-router'
-import { Activity, CircleAlert, Database, FolderOpen, HardDrive, LoaderCircle, RefreshCw, Terminal } from 'lucide-react'
-import { CapacityBar } from '../components/Dashboard/CapacityBar'
+import { Archive, CircleAlert, FolderOpen, Server, LoaderCircle, RefreshCw, Terminal } from 'lucide-react'
 import { DashboardOverviewLoading, MachineHistoryLoading } from '../components/Dashboard/DashboardLoading'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ProjectsTable } from '../components/Dashboard/ProjectsTable'
-import { StorageBreakdown } from '../components/Dashboard/StorageBreakdown'
+import { StorageBreakdown, BackupList } from '../components/Dashboard/StorageBreakdown'
 import { VirtualMachineCard } from '../components/Dashboard/VirtualMachineCard'
 import { DashboardSidebar } from '../components/shared/DashboardSidebar'
 import { useDashboardPage } from '../composables/Dashboard/useDashboardPage'
-import { bytes } from '../utils/shared/formatBytes'
 import { serverNavigation } from '../utils/shared/serverNavigation'
 import type { Environment } from '../types/shared/inventory'
 
 const MachineHistoryCharts = lazy(() => import('../components/Dashboard/MachineHistoryCharts'))
 const time = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit', second: '2-digit' })
-
-function percent(part: number, total: number) {
-  return total ? Math.min(100, Math.round(100 * part / total)) : 0
-}
 
 function NearViewport({ children, placeholder }: { children: ReactNode; placeholder: ReactNode }) {
   const target = useRef<HTMLDivElement>(null)
@@ -59,7 +53,7 @@ export function DashboardPending({ email, server }: { email: string | null; serv
 
 export function DashboardPage() {
   const {
-    inventory, email, updating, removed, selection, query, setQuery, sort, setSort,
+    inventory, email, updating, removed, server, tab, selection, query, setQuery, sort, setSort,
     refreshing, failedRefresh, active, certificates, capacity, hasDiskData, online, count,
     groups, visibleCount, refresh,
   } = useDashboardPage()
@@ -73,7 +67,7 @@ export function DashboardPage() {
           <header className="page-heading">
             <div>
               <h1>{selection === 'all' ? 'Обзор сервера' : active[0]?.label}</h1>
-              <p>{selection === 'all' ? 'Диски, память и проекты виртуальных машин' : active[0]?.hostname}</p>
+              {selection !== 'all' && <p>{active[0]?.hostname}</p>}
             </div>
             <div className="page-actions">
               <span className={`update-time${updating && !refreshing ? ' update-time-busy' : ''}`} role="status">
@@ -94,50 +88,46 @@ export function DashboardPage() {
             </div>
           )}
 
-          <section aria-label="Сводка инфраструктуры" className="summary-grid">
-            <div className="summary-card capacity-card">
-              <div className="summary-label"><HardDrive size={18} /> Ёмкость томов ВМ</div>
-              <div className="summary-number">{bytes(hasDiskData ? capacity.totalBytes : null)}</div>
-              {hasDiskData && <CapacityBar used={capacity.usedBytes} total={capacity.totalBytes} label="Занято на доступных томах ВМ" />}
-              {hasDiskData ? (
-                <p className="capacity-caption">
-                  <strong>Свободно {bytes(capacity.freeBytes)} из {bytes(capacity.totalBytes)}</strong>
-                  <span>{bytes(capacity.usedBytes)} занято · {percent(capacity.usedBytes, capacity.totalBytes)}%</span>
-                </p>
-              ) : <p>Показатель недоступен</p>}
-            </div>
-            <div className="summary-card">
-              <div className="summary-label"><Database size={18} /> Свободно на дисках</div>
-              <div className="summary-number">{bytes(hasDiskData ? capacity.freeBytes : null)}</div>
-              <p>{hasDiskData ? `На ${active.flatMap(host => host.disks).length} доступных томах` : 'Показатель недоступен'}</p>
-            </div>
-            <div className="summary-card">
-              <div className="summary-label"><FolderOpen size={18} /> Проекты</div>
-              <div className="summary-number">{online ? count : '—'}</div>
-              <p><Activity size={13} /> {online} из {active.length} ВМ на связи</p>
-            </div>
-          </section>
+          <nav className="project-tabs dashboard-tabs" aria-label="Разделы сервера">
+            <Link to="/" search={{ server }} activeOptions={{ exact: true }} resetScroll={false}>
+              <Server size={17} aria-hidden="true" /> О сервере
+            </Link>
+            <Link to="/" search={{ server, tab: 'projects', removed }} activeOptions={{ exact: true }} resetScroll={false}>
+              <FolderOpen size={17} aria-hidden="true" /> Проекты <span>{online ? count : '—'}</span>
+            </Link>
+            <Link to="/" search={{ server, tab: 'backups' }} activeOptions={{ exact: true }} resetScroll={false}>
+              <Archive size={17} aria-hidden="true" /> Резервные копии
+            </Link>
+          </nav>
 
-          <section aria-labelledby="machines-title" className="dash-section">
-            {selection !== 'all' && (
-              <div className="machine-actions">
-                <Link to="/console/$environment" params={{ environment: selection }} className="refresh-button">
-                  <Terminal size={16} aria-hidden="true" /> Консоль
-                </Link>
-              </div>
-            )}
-            <h2 id="machines-title">Виртуальные машины</h2>
-            <div className="machine-grid">{active.map(host => <VirtualMachineCard key={host.id} host={host} />)}</div>
-            <NearViewport placeholder={<div className="machine-charts-placeholder" aria-hidden="true" />}>
-              <Suspense fallback={<MachineHistoryLoading />}><MachineHistoryCharts hosts={active} /></Suspense>
-            </NearViewport>
-          </section>
-
-          {removed && <p id="project-removed" className="dash-notice" role="status">Проект <strong>{removed}</strong> перемещён в <Link to="/trash">корзину</Link>.</p>}
-          <ProjectsTable groups={groups} certificates={certificates} canCreate={selection !== 'crm'} visibleCount={visibleCount} query={query} onQueryChange={setQuery} sort={sort} onSortChange={setSort} />
-          <NearViewport placeholder={<section className="dash-section"><h2>Что занимает место</h2></section>}>
-            <StorageBreakdown hosts={active} usedBytes={hasDiskData ? capacity.usedBytes : null} />
-          </NearViewport>
+          {tab === 'projects' ? (
+            <>
+              {removed && <p id="project-removed" className="dash-notice" role="status">Проект <strong>{removed}</strong> перемещён в <Link to="/trash">корзину</Link>.</p>}
+              <ProjectsTable groups={groups} certificates={certificates} canCreate={selection !== 'crm'} visibleCount={visibleCount} query={query} onQueryChange={setQuery} sort={sort} onSortChange={setSort} />
+            </>
+          ) : tab === 'backups' ? (
+            <BackupList hosts={active} />
+          ) : (
+            <>
+              <section aria-labelledby="machines-title" className="dash-section">
+                {selection !== 'all' && (
+                  <div className="machine-actions">
+                    <Link to="/console/$environment" params={{ environment: selection }} className="refresh-button">
+                      <Terminal size={16} aria-hidden="true" /> Консоль
+                    </Link>
+                  </div>
+                )}
+                <h2 id="machines-title">Виртуальные машины</h2>
+                <div className="machine-grid">{active.map(host => <VirtualMachineCard key={host.id} host={host} />)}</div>
+                <NearViewport placeholder={<div className="machine-charts-placeholder" aria-hidden="true" />}>
+                  <Suspense fallback={<MachineHistoryLoading />}><MachineHistoryCharts hosts={active} /></Suspense>
+                </NearViewport>
+              </section>
+              <NearViewport placeholder={<section className="dash-section"><h2>Что занимает место</h2></section>}>
+                <StorageBreakdown hosts={active} usedBytes={hasDiskData ? capacity.usedBytes : null} />
+              </NearViewport>
+            </>
+          )}
         </div>
       </main>
     </div>

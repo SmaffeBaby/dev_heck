@@ -49,7 +49,7 @@ function ProjectPageContent({ email, host, project, metadata, siteUrl, servers, 
       <DashboardSidebar email={email} servers={servers} />
       <main className="dash-main">
         <div className="dash-content">
-          <Link to="/" className="project-back"><ArrowLeft size={16} /> Все проекты</Link>
+          <Link to="/" search={{ tab: 'projects' }} className="project-back"><ArrowLeft size={16} /> Все проекты</Link>
           <header className="page-heading project-heading">
             <div className="project-heading-main">
               <h1>

@@ -17,7 +17,7 @@ export function NewProjectPage() {
       <DashboardSidebar email={user.email} servers={serverNavigation(inventory)} />
       <main className="dash-main">
         <div className="dash-content">
-          <Link to="/" className="project-back"><ArrowLeft size={16} /> Все проекты</Link>
+          <Link to="/" search={{ tab: 'projects' }} className="project-back"><ArrowLeft size={16} /> Все проекты</Link>
           <header className="page-heading"><div><h1>Новый проект</h1><p>Dev-projects · dev-ubuntu-01</p></div></header>
           <CreateProjectForm error={error} name={name} />
         </div>

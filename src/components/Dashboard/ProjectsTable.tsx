@@ -67,16 +67,14 @@ export function ProjectsTable({ groups, certificates, canCreate, visibleCount, q
   const { data: websiteMetadata } = useQuery({ ...dashboardProjectMetadataQuery, enabled: visibleCount > 0 })
 
   return (
-    <section aria-labelledby="projects-title" className="dash-section projects-panel">
-      <div className="project-toolbar">
-        <div className="project-title"><h2 id="projects-title">Проекты</h2><span>{visibleCount}</span></div>
-        <div className="project-controls">
-          <label className="project-search"><Search size={16} /><input type="search" value={query} onChange={event => onQueryChange(event.target.value)} aria-label="Поиск по проекту или стеку" placeholder="Поиск по проекту или стеку" /></label>
-          <select aria-label="Сортировка проектов" value={sort} onChange={event => onSortChange(event.target.value as Sort)}>
-            <option value="name">По названию</option><option value="diskBytes">По размеру каталога</option><option value="memoryBytes">По RAM</option>
-          </select>
-          {canCreate && <Link to="/projects/new" className="project-primary"><Plus size={16} /> Добавить проект</Link>}
-        </div>
+    <section aria-label="Проекты" className="dash-section projects-panel">
+      <div className="project-toolbar project-controls">
+        <label className="project-search"><Search size={16} /><input type="search" value={query} onChange={event => onQueryChange(event.target.value)} aria-label="Поиск по проекту или стеку" placeholder="Поиск по проекту или стеку" /></label>
+        <select aria-label="Сортировка проектов" value={sort} onChange={event => onSortChange(event.target.value as Sort)}>
+          <option value="name">По названию</option><option value="diskBytes">По размеру каталога</option><option value="memoryBytes">По RAM</option>
+        </select>
+        {canCreate && <Link to="/projects/new" className="project-primary"><Plus size={16} /> Добавить проект</Link>}
+        <span className="project-results" role="status">{query.trim() && `Найдено: ${visibleCount}`}</span>
       </div>
       <div className="project-table-wrap">
         <table className="project-table">

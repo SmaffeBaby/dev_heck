@@ -10,7 +10,7 @@ const dashboardRoute = getRouteApi('/')
 export function useDashboardPage() {
   const { data: { inventory, user, updating } } = useSuspenseQuery(dashboardQuery)
   const queryClient = useQueryClient()
-  const { removed, server } = dashboardRoute.useSearch()
+  const { removed, server, tab } = dashboardRoute.useSearch()
   const selection = server ?? 'all'
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<Sort>('name')
@@ -45,7 +45,7 @@ export function useDashboardPage() {
   }
 
   return {
-    inventory, email: user.email, updating, removed, selection, query, setQuery, sort, setSort,
+    inventory, email: user.email, updating, removed, server, tab, selection, query, setQuery, sort, setSort,
     refreshing, failedRefresh, active, certificates, capacity, hasDiskData, online, count,
     groups, visibleCount, refresh,
   }
