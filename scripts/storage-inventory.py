@@ -27,6 +27,11 @@ def storage_relative(path, parent):
 
 
 def storage_backup(path, is_directory):
+    # List the project's archives separately, never the entire backup repository.
+    if path == '/var/backups/voting':
+        return None
+    if path.startswith('/var/backups/voting/'):
+        return '/var/backups/voting/' + path.split('/')[4]
     parts = path.split('/')
     directories = parts if is_directory else parts[:-1]
     for index, name in enumerate(directories):
@@ -40,6 +45,8 @@ def storage_backup(path, is_directory):
 
 
 def backup_project(path, projects):
+    if path.startswith('/var/backups/voting/'):
+        return 'voting'
     archive = path.rsplit('/', 1)[-1].lower()
     exact = [name for name in projects.values() if name.lower() == archive]
     if len(exact) == 1:
@@ -181,7 +188,7 @@ def scan_storage(path, mounts, projects, project_root, docker_root, trash, swap_
         parent, _, filename = name.rpartition('/')
         category, project, backup = directory_category(parent or '/')
         if kind == b'f' and not category.startswith('docker') and category != 'trash' and backup is None:
-            if parent.rsplit('/', 1)[-1].lower() in BACKUP_DIRS or BACKUP_SUFFIX.search(filename) or (
+            if parent == '/var/backups/voting' or parent.rsplit('/', 1)[-1].lower() in BACKUP_DIRS or BACKUP_SUFFIX.search(filename) or (
                 ARCHIVE_SUFFIX.search(filename) and BACKUP_WORD.search(filename)
             ):
                 return storage_category(name, False, projects, project_root, docker_root, trash)

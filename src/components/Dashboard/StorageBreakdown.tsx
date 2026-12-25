@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { BackupTable } from './BackupTable'
 import { StorageMeter } from './StorageMeter'
 import { dashboardStorageQuery } from '../../queries/dashboard'
 import type { Host } from '../../types/shared/inventory'
@@ -63,22 +64,8 @@ export function BackupList({ hosts }: { hosts: Host[] }) {
               </div>
             )}
           </div>
-          {backups.length > 0 ? (
-            <div className="project-table-wrap">
-              <table className="project-table storage-backup-table">
-                <thead><tr><th scope="col">Путь на ВМ</th><th scope="col">Проект</th><th scope="col">Размер на диске</th></tr></thead>
-                <tbody>
-                  {backups.map(backup => (
-                    <tr className="project-row" key={JSON.stringify([backup.host.id, backup.path])}>
-                      <td><code>{backup.path}</code><span className="project-path">{backup.host.hostname}</span></td>
-                      <td>{backup.project ?? 'Без проекта'}</td>
-                      <td className="numeric">{bytes(backup.bytes)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : <p className="storage-note">{volumes.some(volume => volume.storage) ? 'На просканированных томах резервные копии не найдены.' : 'Данные о резервных копиях недоступны.'}</p>}
+          <BackupTable key={hosts.map(host => host.id).join(',')} backups={backups}
+            empty={volumes.some(volume => volume.storage) ? 'На просканированных томах резервные копии не найдены.' : 'Данные о резервных копиях недоступны.'} />
           {partial && volumes.some(volume => volume.storage) && <p className="storage-note">Часть томов просканирована не полностью или недоступна.</p>}
           {backups.length < backupCount && <p className="storage-note">Показано {backups.length} из {backupCount} копий, отобранных по размеру на каждом томе.</p>}
         </div>

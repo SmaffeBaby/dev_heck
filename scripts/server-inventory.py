@@ -569,15 +569,17 @@ def cached_disk_measurement(cache_dir, mode, refresh, measure):
         try:
             cached = json.loads(cache_file.read_text())
             age = time.monotonic() - cached['collectedAt']
-            if 0 <= age < max_age:
+            if 0 <= age < max_age and (mode != 'storage' or cached.get('backupVersion') == BACKUP_VERSION):
                 return cached['value']
         except (OSError, ValueError, KeyError, TypeError):
             pass
         value = measure()
+        if mode == 'storage':
+            mark_backups(GROUP, value)
         with tempfile.NamedTemporaryFile(mode='w', dir=cache_dir, delete=False) as temporary:
             path = Path(temporary.name)
             try:
-                json.dump({'collectedAt': time.monotonic(), 'value': value}, temporary)
+                json.dump({'collectedAt': time.monotonic(), 'value': value, 'backupVersion': BACKUP_VERSION}, temporary)
                 temporary.close()
                 path.replace(cache_file)
             finally:
@@ -614,9 +616,13 @@ def collect(mode):
 
 
 mode = sys.argv[2] if len(sys.argv) > 2 else None
-if os.geteuid() == 0 and mode in {'storage', 'project-disks'}:
+if mode == 'delete-backups':
+    if os.geteuid() != 0 or len(sys.argv) != 4:
+        sys.exit(2)
+    value = delete_backups(GROUP, sys.argv[3].split(','), BACKUP_CACHE)
+elif os.geteuid() == 0 and mode in {'storage', 'project-disks'}:
     refresh = len(sys.argv) > 3 and sys.argv[3] == 'refresh'
-    value = cached_disk_measurement(Path('/run/dev-check-disk-metrics-v1'), mode, refresh, lambda: collect(mode))
+    value = cached_disk_measurement(BACKUP_CACHE, mode, refresh, lambda: collect(mode))
 else:
     value = collect(mode)
 print(json.dumps(value, ensure_ascii=True))

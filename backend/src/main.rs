@@ -117,6 +117,10 @@ fn router(app: App, history: history::History) -> Router {
             post(inventory::invalidate),
         )
         .route("/internal/storage", get(disk_metrics::storage))
+        .route(
+            "/internal/storage/delete-backups",
+            post(disk_metrics::delete_backups),
+        )
         .route("/internal/history", get(history::read))
         .route(
             "/internal/projects/{environment}/{project}/history",

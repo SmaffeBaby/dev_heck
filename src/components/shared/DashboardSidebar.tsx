@@ -9,7 +9,10 @@ export function DashboardSidebar({ email, servers }: {
 }) {
   return (
     <aside className="dash-sidebar">
-      <div className="dash-brand"><div className="brand-mark"><Terminal size={20} /></div><strong>dev_check</strong></div>
+      <Link to="/" className="dash-brand">
+        <span className="brand-mark"><Terminal size={20} aria-hidden="true" /></span>
+        <strong>dev_check</strong>
+      </Link>
       <nav className="dash-nav" aria-label="Разделы панели">
         <SidebarServers servers={servers} />
         <h2 className="sidebar-tools-title">Инструменты</h2>

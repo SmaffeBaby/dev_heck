@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Archive, CircleAlert, FolderOpen, Server, LoaderCircle, RefreshCw, Terminal } from 'lucide-react'
+import { Archive, ArrowLeft, CircleAlert, FolderOpen, Server, LoaderCircle, RefreshCw, Terminal } from 'lucide-react'
 import { DashboardOverviewLoading, MachineHistoryLoading } from '../components/Dashboard/DashboardLoading'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ProjectsTable } from '../components/Dashboard/ProjectsTable'
@@ -64,6 +64,11 @@ export function DashboardPage() {
 
       <main className="dash-main">
         <div className="dash-content">
+          {server && (
+            <Link to="/" search={{ tab }} className="project-back">
+              <ArrowLeft size={16} aria-hidden="true" /> Назад
+            </Link>
+          )}
           <header className="page-heading">
             <div>
               <h1>{selection === 'all' ? 'Обзор сервера' : active[0]?.label}</h1>

@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
-use axum::{Json, extract::State};
+use axum::{Json, extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use tokio::{
@@ -35,6 +35,7 @@ struct Host {
     projects: RwLock<ProjectDisks>,
     storage: RwLock<Map<String, Value>>,
     refresh: Notify,
+    refresh_storage: Notify,
 }
 
 type ProjectDisks = BTreeMap<String, ProjectDisk>;
@@ -145,6 +146,76 @@ pub async fn storage(State(app): State<App>) -> Json<Value> {
         app.disk_metrics.hosts[1].storage.read()
     );
     Json(json!({"dev": &*dev, "crm": &*crm}))
+}
+
+#[derive(Deserialize)]
+pub struct BackupSelection {
+    environment: Environment,
+    ids: Vec<String>,
+}
+
+pub async fn delete_backups(
+    State(app): State<App>,
+    Json(BackupSelection { environment, ids }): Json<BackupSelection>,
+) -> Result<Json<Value>, StatusCode> {
+    let host = app.disk_metrics.host(environment);
+    if !(1..=200).contains(&ids.len())
+        || ids
+            .iter()
+            .any(|id| id.len() != 64 || !id.bytes().all(|b| b.is_ascii_hexdigit()))
+        || ids.iter().collect::<std::collections::BTreeSet<_>>().len() != ids.len()
+    {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    {
+        let storage = host.storage.read().await;
+        let known = storage
+            .values()
+            .filter(|volume| volume["partial"] == false)
+            .filter_map(|volume| volume["backups"].as_array())
+            .flatten()
+            .filter_map(|entry| entry["deleteId"].as_str())
+            .collect::<std::collections::BTreeSet<_>>();
+        if ids.iter().any(|id| !known.contains(id.as_str())) {
+            return Ok(Json(json!({ "error": "changed" })));
+        }
+    }
+
+    let result = app
+        .remote
+        .json(
+            environment,
+            Script::Inventory,
+            &[environment.as_str(), "delete-backups", &ids.join(",")],
+            90,
+            true,
+        )
+        .await;
+    // The host invalidates its disk scan under the scan lock, even on partial failure.
+    host.refresh_storage.notify_one();
+    let results = result.map_err(|_| crate::unavailable("backup removal unavailable"))?;
+    let mut storage = host.storage.write().await;
+    for volume in storage.values_mut() {
+        let Some(backups) = volume.get_mut("backups").and_then(Value::as_array_mut) else {
+            continue;
+        };
+        let before = backups.len();
+        backups.retain(|entry| {
+            !entry["deleteId"]
+                .as_str()
+                .is_some_and(|id| ids.iter().any(|key| key == id) && results[id] == "deleted")
+        });
+        let removed = before - backups.len();
+        if removed > 0 {
+            volume["backupCount"] = json!(
+                volume["backupCount"]
+                    .as_u64()
+                    .unwrap_or_default()
+                    .saturating_sub(removed as u64)
+            );
+        }
+    }
+    Ok(Json(results))
 }
 
 struct Snapshot<'a> {
@@ -272,6 +343,9 @@ async fn collect(app: &App, environment: Environment) {
     loop {
         tokio::select! {
             biased;
+            _ = host.refresh_storage.notified() => {
+                next_storage = Instant::now();
+            }
             _ = host.refresh.notified() => {
                 refresh_projects = true;
                 next_project = next_project.min((last_project + MIN_PROJECT_PERIOD).max(Instant::now() + CHANGE_DELAY));

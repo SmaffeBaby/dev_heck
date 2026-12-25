@@ -17,6 +17,9 @@ export interface StorageEntry {
 }
 
 export interface BackupEntry {
+  deleteId?: string
+  directory?: boolean
+  fileCount?: number
   path: string
   project: string | null
   bytes: number

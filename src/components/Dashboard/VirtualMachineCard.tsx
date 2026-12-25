@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { useId, useState, type ReactNode } from 'react'
 import { ChevronDown, Cpu, HardDrive, MemoryStick, Server } from 'lucide-react'
 import type { Host } from '../../types/shared/inventory'
@@ -33,18 +34,21 @@ export function VirtualMachineCard({ host }: { host: Host }) {
 
   return (
     <section className="machine-card machine-overview" data-open={open}>
-      <button type="button" className="machine-header" aria-expanded={open} aria-controls={id}
-        onClick={() => setOpen(!open)}>
+      <div className="machine-header">
         <span className="machine-icon"><Server size={18} aria-hidden="true" /></span>
-        <span className="machine-identity">
+        <Link className="machine-identity" to="/" search={{ server: host.id }}>
           <strong>{host.hostname}</strong>
           <span>{host.label}</span>
-        </span>
-        <span className={`connection ${host.available ? 'is-online' : ''}`}>
-          <span />{host.available ? 'Работает' : 'Недоступна'}
-        </span>
-        <ChevronDown size={18} aria-hidden="true" />
-      </button>
+        </Link>
+        <button type="button" className="machine-toggle" aria-expanded={open} aria-controls={id}
+          aria-label={`${open ? 'Свернуть' : 'Развернуть'} показатели ${host.hostname}`}
+          onClick={() => setOpen(!open)}>
+          <span className={`connection ${host.available ? 'is-online' : ''}`}>
+            <span />{host.available ? 'Работает' : 'Недоступна'}
+          </span>
+          <ChevronDown size={18} aria-hidden="true" />
+        </button>
+      </div>
       <div className="machine-clip" id={id} inert={!open} aria-hidden={!open}>
         <div>
           {hasData && (

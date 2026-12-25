@@ -62,6 +62,7 @@ impl Script {
             Self::Inventory => &[
                 "machine-metrics.py",
                 "storage-inventory.py",
+                "backup-cleanup.py",
                 "project-containers.py",
                 "server-inventory.py",
             ],
@@ -285,10 +286,12 @@ impl Remote {
                 .args
                 .first()
                 .is_some_and(|group| group == call.environment.as_str())
-            && call
-                .args
-                .get(1)
-                .is_some_and(|mode| matches!(mode.as_str(), "storage" | "project-disks"));
+            && call.args.get(1).is_some_and(|mode| {
+                matches!(
+                    mode.as_str(),
+                    "storage" | "project-disks" | "delete-backups"
+                )
+            });
         let delete_release = call.file == Script::Containers
             && matches!(call.args.as_slice(), [env, _, action, _]
                 if env == call.environment.as_str() && action == "delete-release");
@@ -378,7 +381,13 @@ pub async fn run(
     State(app): State<App>,
     Json(call): Json<Invocation>,
 ) -> Result<Json<Output>, StatusCode> {
-    if !(1..=90).contains(&call.timeout)
+    // Destructive inventory operations must pass through the typed storage endpoint.
+    if (call.file == Script::Inventory
+        && call
+            .args
+            .get(1)
+            .is_some_and(|mode| mode == "delete-backups"))
+        || !(1..=90).contains(&call.timeout)
         || call.args.iter().any(|arg| arg.contains('\0'))
         || call.input.is_some()
     {
