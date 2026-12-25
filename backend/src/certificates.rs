@@ -77,7 +77,7 @@ const ENDPOINTS: [Endpoint; 7] = [
         "dev_check",
         "Локально",
         None,
-        "192.168.10.162",
+        "localhost",
         3006,
     ),
 ];
@@ -94,9 +94,9 @@ struct Certificate {
 }
 
 pub async fn read() -> Vec<Value> {
-    join_all(ENDPOINTS.iter().map(|Endpoint(project, name, scope, environment, ip, port)| async move {
-        let url = if *port == 443 { format!("https://{ip}") } else { format!("https://{ip}:{port}") };
-        let info = timeout(Duration::from_secs(4), inspect(ip, *port)).await.ok().and_then(Result::ok);
+    join_all(ENDPOINTS.iter().map(|Endpoint(project, name, scope, environment, host, port)| async move {
+        let url = if *port == 443 { format!("https://{host}") } else { format!("https://{host}:{port}") };
+        let info = timeout(Duration::from_secs(4), inspect(host, *port)).await.ok().and_then(Result::ok);
         json!({
             "project": project, "projectName": name, "scope": scope, "environment": environment, "url": url,
             "certificate": info.as_ref().map(|(cert, _)| cert), "matchesAddress": info.map(|(_, matches)| matches),
@@ -104,22 +104,31 @@ pub async fn read() -> Vec<Value> {
     })).await
 }
 
-async fn inspect(ip: &str, port: u16) -> Result<(Certificate, bool), BoxError> {
-    let address = ip.parse::<IpAddr>()?;
-    let stream = TcpStream::connect((address, port)).await?;
+async fn inspect(host: &str, port: u16) -> Result<(Certificate, bool), BoxError> {
+    let address = if host == "localhost" {
+        std::env::var("DEV_CHECK_TLS_HOST").unwrap_or_else(|_| host.to_owned())
+    } else {
+        host.to_owned()
+    };
+    let stream = TcpStream::connect((address.as_str(), port)).await?;
     // Observe the peer certificate. This connection sends no application data.
     let mut context = SslContextBuilder::new(SslMethod::tls_client())?;
     context.set_verify(SslVerifyMode::NONE);
-    let mut stream = SslStream::new(Ssl::new(&context.build())?, stream)?;
+    let mut ssl = Ssl::new(&context.build())?;
+    if host.parse::<IpAddr>().is_err() {
+        ssl.set_hostname(host)?;
+    }
+    let mut stream = SslStream::new(ssl, stream)?;
     Pin::new(&mut stream).connect().await?;
     let peer = stream
         .ssl()
         .peer_certificate()
         .ok_or_else(|| invalid_data("missing TLS peer certificate"))?;
-    describe(peer, address)
+    describe(peer, host)
 }
 
-fn describe(peer: X509, address: IpAddr) -> Result<(Certificate, bool), BoxError> {
+fn describe(peer: X509, host: &str) -> Result<(Certificate, bool), BoxError> {
+    let address = host.parse::<IpAddr>().ok();
     let mut matches = false;
     let mut names = Vec::new();
     if let Some(alternatives) = peer.subject_alt_names() {
@@ -129,10 +138,11 @@ fn describe(peer: X509, address: IpAddr) -> Result<(Certificate, bool), BoxError
                     .map(IpAddr::from)
                     .or_else(|_| <[u8; 16]>::try_from(bytes).map(IpAddr::from));
                 if let Ok(ip) = ip {
-                    matches |= ip == address;
+                    matches |= Some(ip) == address;
                     names.push(format!("IP Address:{ip}"));
                 }
             } else if let Some(dns) = name.dnsname() {
+                matches |= dns.eq_ignore_ascii_case(host);
                 names.push(format!("DNS:{dns}"));
             } else if let Some(uri) = name.uri() {
                 names.push(format!("URI:{uri}"));

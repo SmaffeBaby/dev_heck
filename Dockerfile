@@ -31,12 +31,17 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 
-FROM dependencies AS development
-COPY --from=rust-build /usr/local/bin/dev-check-backend /usr/local/bin/
-COPY vite.config.ts tsconfig.json ./
-COPY src ./src
-COPY scripts ./scripts
-CMD ["node", "scripts/with-backend.mjs", "npm", "run", "dev", "--", "--host", "0.0.0.0", "--strictPort"]
+FROM rust:bookworm AS development
+WORKDIR /app
+COPY --from=dependencies /usr/local/bin/node /usr/local/bin/node
+COPY --from=dependencies /app/node_modules ./node_modules
+COPY backend/Cargo.toml backend/Cargo.lock ./backend/
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    mkdir backend/src && touch backend/src/main.rs \
+    && cargo fetch --locked --manifest-path backend/Cargo.toml --target "$(rustc -vV | sed -n 's/^host: //p')" \
+    && cp -a /usr/local/cargo/registry /opt/registry
+ENV CARGO_HOME=/opt CARGO_TARGET_DIR=/app/target CARGO_PROFILE_DEV_DEBUG=0
+CMD ["node", "scripts/dev.mjs"]
 
 FROM dependencies AS build
 COPY . .
@@ -78,4 +83,5 @@ COPY backend/magnat-ca.crt /usr/local/share/ca-certificates/dev-check-magnat.crt
 ENV WEBSITE_BROWSER_EXECUTABLE=/usr/bin/chromium HOME=/tmp
 USER node
 EXPOSE 3011
-CMD ["sh", "-ec", "mkdir -p $HOME/.pki/nssdb; certutil -N --empty-password -d sql:$HOME/.pki/nssdb; certutil -A -d sql:$HOME/.pki/nssdb -n dev-check-magnat -t C,, -i /usr/local/share/ca-certificates/dev-check-magnat.crt; exec node scripts/website-browser.mjs"]
+ENTRYPOINT ["sh", "-ec", "mkdir -p $HOME/.pki/nssdb; certutil -N --empty-password -d sql:$HOME/.pki/nssdb; certutil -A -d sql:$HOME/.pki/nssdb -n dev-check-magnat -t C,, -i /usr/local/share/ca-certificates/dev-check-magnat.crt; exec \"$@\"", "--"]
+CMD ["node", "scripts/website-browser.mjs"]

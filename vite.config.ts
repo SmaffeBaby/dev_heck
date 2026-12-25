@@ -9,7 +9,10 @@ const supabase = process.env.SUPABASE_INTERNAL_URL
 const supabasePaths = ['auth', 'rest', 'realtime', 'storage', 'functions', 'graphql']
 
 export default defineConfig({
-  server: { port: 3000 },
+  server: {
+    port: 3000,
+    watch: { ignored: ['**/target/**', '**/backend/**'] },
+  },
   define: {
     __SIMPLE_ICON_SLUGS__: JSON.stringify(Object.values(simpleIcons).map(icon => icon.slug)),
   },

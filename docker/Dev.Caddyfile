@@ -1,5 +1,5 @@
 {
-	default_sni 192.168.10.162
+	default_sni localhost
 	skip_install_trust
 	auto_https disable_redirects
 	pki {
@@ -9,7 +9,7 @@
 	}
 }
 
-https://192.168.10.162:3006 {
+https://localhost:3006 {
 	tls internal
 	encode zstd gzip
 
@@ -23,13 +23,6 @@ https://192.168.10.162:3006 {
 		handle @otherSupabasePaths {
 			respond 404
 		}
-		reverse_proxy dev:3000 frontend:80 {
-			lb_policy first
-			fail_duration 2s
-			lb_try_duration 2s
-			transport http {
-				dial_timeout 1s
-			}
-		}
+		reverse_proxy dev:3000
 	}
 }

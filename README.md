@@ -1,5 +1,35 @@
 # DevCheck
 
+## Локальная разработка
+
+Запустите Docker Desktop и выполните из корня проекта с Node.js 24:
+
+```sh
+npm ci
+npm run docker:dev
+```
+
+Откройте [https://localhost:3006](https://localhost:3006). Для HTTPS используется
+локальный центр сертификации Magnat из тома `magnat-password_local-tls-data`.
+Порт приложения опубликован только на loopback. `npm run docker:up` запускает
+тот же режим в фоне. Терминал можно закрыть.
+
+Vite подхватывает правки в `src/` и `public/`. При сохранении файлов в
+`backend/src/` Cargo компилирует Rust внутри контейнера. После успешной сборки
+перезапускается только backend. При ошибке компиляции продолжает работать
+последняя успешная версия. Первая сборка может занять несколько минут,
+Docker сохраняет кеш Cargo в томе `cargo-target`.
+
+Для просмотра логов используйте `npm run docker:logs`, для остановки приложения —
+`npm run docker:stop`. Локальный Supabase останавливается отдельно командой
+`npm run supabase:stop`.
+
+После изменения npm-зависимостей или Dockerfile обновите образы:
+
+```sh
+docker compose --env-file .env.local up -d --build --wait
+```
+
 ## Агент сбора метрик
 
 Rust-агент запускается на Linux-ВМ. Он каждые 15 секунд обновляет CPU и RAM
