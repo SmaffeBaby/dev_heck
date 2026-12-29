@@ -1,3 +1,4 @@
+import { GlassSelect } from '../shared/GlassSelect'
 import { ArrowRight, Braces, CodeXml, FileCode, Layers, Network, Workflow } from 'lucide-react'
 import { useState } from 'react'
 import type { DomEntry, DomResourceKind } from '../../types/shared/projectArchitecture'
@@ -62,16 +63,11 @@ export function ProjectDomLoading({ entries }: { entries: DomEntry[] }) {
       <div className="dom-heading">
         <h2 id="project-dom-heading"><CodeXml size={18} aria-hidden="true" /> Загрузка DOM</h2>
         {entries.length > 1 && (
-          <label>
-            Точка входа
-            <select value={selected < entries.length ? selected : 0} onChange={event => setSelected(Number(event.target.value))}>
-              {entries.map((candidate, index) => (
-                <option key={JSON.stringify([candidate.path, candidate.framework])} value={index}>
-                  {candidate.framework ? `${candidate.framework} · ${candidate.path}` : candidate.path}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="dom-entry">Точка входа
+            <GlassSelect label="Точка входа" value={String(selected < entries.length ? selected : 0)}
+              options={entries.map((entry, index) => ({ value: String(index), label: entry.framework ? `${entry.framework} · ${entry.path}` : entry.path }))}
+              onChange={value => setSelected(Number(value))} />
+          </div>
         )}
       </div>
       <p className="dom-note">Порядок определён по файлам проекта. Фактические запросы зависят от страницы и браузера.</p>

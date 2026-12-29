@@ -1,3 +1,5 @@
+import { GlassInput } from '../liquid-glass/glass-input'
+import { GlassButton } from '../liquid-glass/glass-button'
 import { loginErrors, type LoginError } from '../../utils/Login/loginErrors'
 
 export function LoginForm({ error }: { error?: LoginError }) {
@@ -10,15 +12,15 @@ export function LoginForm({ error }: { error?: LoginError }) {
       )}
       <label>
         Email
-        <input name="email" type="email" autoComplete="username" maxLength={254} required />
+        <GlassInput className="app-field w-full" clearable={false} name="email" type="email" autoComplete="username" maxLength={254} required />
       </label>
       <label>
         Пароль
-        <input name="password" type="password" autoComplete="current-password" required />
+        <GlassInput className="app-field w-full" clearable={false} name="password" type="password" autoComplete="current-password" required />
       </label>
-      <button type="submit">
+      <GlassButton material="tinted" size="sm" type="submit">
         Войти
-      </button>
+      </GlassButton>
     </form>
   )
 }

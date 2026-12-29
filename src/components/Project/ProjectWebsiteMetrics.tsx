@@ -1,3 +1,4 @@
+import { GlassButton } from '../liquid-glass/glass-button'
 import { useQuery } from '@tanstack/react-query'
 import { Gauge, RotateCw, Timer } from 'lucide-react'
 import { projectWebsiteMetricsQuery } from '../../queries/project'
@@ -50,10 +51,10 @@ export function ProjectWebsiteMetrics({ environment, project, url }: {
     <section className="project-info-card dash-section project-website-metrics" aria-labelledby="website-metrics-heading">
       <div className="website-metrics-heading">
         <h2 id="website-metrics-heading"><Gauge size={18} aria-hidden="true" /> Скорость сайта</h2>
-        <button type="button" className="refresh-button" disabled={!url || isFetching} onClick={() => void refetch()}>
+        <GlassButton size="sm" pull={false} type="button" className="refresh-button" disabled={!url || isFetching} onClick={() => void refetch()}>
           <RotateCw size={15} className={isFetching ? 'spin' : undefined} aria-hidden="true" />
           {isFetching ? 'Замеряем…' : 'Обновить метрики'}
-        </button>
+        </GlassButton>
       </div>
       {!url && <p className="website-metrics-feedback dash-muted">Замер доступен после публикации сайта.</p>}
       {isFetching && <p className="website-metrics-feedback dash-muted" role="status">Открываем страницу в Chromium и измеряем загрузку…</p>}

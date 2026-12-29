@@ -1,3 +1,6 @@
+import { Switch as GlassSwitch } from '../liquid-glass/controls/Switch'
+import { toast } from '../liquid-glass/glass-toast'
+import { GlassButton } from '../liquid-glass/glass-button'
 import { useBlocker } from '@tanstack/react-router'
 import { ChevronRight, FileText, Folder, RefreshCw, Save } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
@@ -52,10 +55,10 @@ function FileDirectory({ endpoint, path, selected, busy, onOpen }: DirectoryProp
     return () => controller.abort()
   }, [endpoint, path, attempt])
 
-  if (error) return <div className="file-browser-message" role="alert">{error} <button type="button" className="refresh-button" onClick={() => {
+  if (error) return <div className="file-browser-message" role="alert">{error} <GlassButton size="sm" pull={false} type="button" className="refresh-button" onClick={() => {
     setError('')
     setAttempt(value => value + 1)
-  }}>Повторить</button></div>
+  }}>Повторить</GlassButton></div>
   if (!entries) return <p className="file-browser-message" role="status">Загружаем файлы…</p>
   if (!entries.length) return <p className="file-browser-message">Папка пуста.</p>
 
@@ -100,7 +103,6 @@ export function ProjectFiles({ environment, name }: { environment: Environment; 
   const [opening, setOpening] = useState(false)
   const [saving, setSaving] = useState(false)
   const [showWhitespace, setShowWhitespace] = useState(false)
-  const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const pending = useRef(false)
   const dirty = file !== undefined && draft !== file.content
@@ -115,7 +117,6 @@ export function ProjectFiles({ environment, name }: { environment: Environment; 
     pending.current = true
     setOpening(true)
     setError('')
-    setNotice('')
     try {
       const loaded = await fileRequest<Omit<OpenFile, 'path'>>(fileUrl(endpoint, 'read', path))
       setFile({ path, ...loaded })
@@ -134,7 +135,6 @@ export function ProjectFiles({ environment, name }: { environment: Environment; 
     pending.current = true
     setSaving(true)
     setError('')
-    setNotice('')
     try {
       const { revision } = await fileRequest<Pick<OpenFile, 'revision'>>(fileUrl(endpoint, 'read', file.path), {
         method: 'PUT',
@@ -142,7 +142,7 @@ export function ProjectFiles({ environment, name }: { environment: Environment; 
         body: JSON.stringify({ content: draft, revision: file.revision }),
       })
       setFile({ ...file, revision, content: draft })
-      setNotice('Файл сохранён.')
+      toast.success('Файл сохранён.')
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -163,21 +163,20 @@ export function ProjectFiles({ environment, name }: { environment: Environment; 
         <div className="file-browser-toolbar">
           <code>{file?.path ?? 'Файлы проекта'}</code>
           {file && <div className="file-browser-actions">
-            <label><input type="checkbox" checked={showWhitespace} onChange={event => setShowWhitespace(event.target.checked)} /> Пробелы и переносы</label>
-            <button type="button" className="refresh-button" title="Загрузить файл с сервера заново" aria-label="Перечитать файл" disabled={saving || opening} onClick={() => void open(file.path, true)}><RefreshCw size={15} /></button>
+            <GlassSwitch size="sm" label="Пробелы и переносы" checked={showWhitespace} onChange={setShowWhitespace} />
+            <GlassButton size="sm" pull={false} type="button" className="refresh-button" title="Загрузить файл с сервера заново" aria-label="Перечитать файл" disabled={saving || opening} onClick={() => void open(file.path, true)}><RefreshCw size={15} /></GlassButton>
             {file.writable
-              ? <button type="button" className="project-primary" disabled={!dirty || saving || opening} onClick={() => void save()}><Save size={16} /> {saving ? 'Сохраняем…' : 'Сохранить'}</button>
+              ? <GlassButton material="tinted" size="sm" type="button" className="project-primary" disabled={!dirty || saving || opening} onClick={() => void save()}><Save size={16} /> {saving ? 'Сохраняем…' : 'Сохранить'}</GlassButton>
               : <span className="dash-muted">Только чтение</span>}
           </div>}
         </div>
         {opening && <p className="file-browser-message" role="status">Открываем файл…</p>}
         {error && <p className="file-browser-message file-browser-error" role="alert">{error}</p>}
-        {notice && <p className="file-browser-message" role="status">{notice}</p>}
         {file ? (
           <div className="file-browser-editor">
             <Suspense fallback={<p className="file-browser-message" role="status">Загружаем редактор…</p>}>
               <ProjectFileEditor key={editorVersion} path={file.path} content={file.content} readOnly={!file.writable || opening || saving}
-                showWhitespace={showWhitespace} onChange={content => { setDraft(content); setNotice('') }} onSave={() => void save()} />
+                showWhitespace={showWhitespace} onChange={content => setDraft(content)} onSave={() => void save()} />
             </Suspense>
           </div>
         ) : !opening && <p className="file-browser-message">Выберите текстовый файл в дереве проекта.</p>}

@@ -1,10 +1,9 @@
+import { GlassTabs } from '../liquid-glass/glass-tabs'
 import { ChartPie } from 'lucide-react'
 import { useState } from 'react'
 import type { Project } from '../../types/shared/inventory'
 import { bytes } from '../../utils/shared/formatBytes'
-
-const colors = ['#3366c8', '#218477', '#8457bd', '#de8835', '#bd5079', '#2695b9', '#7b8fae']
-const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 1 })
+import { StorageRing, storageColors as colors, percent } from '../shared/StorageRing'
 
 function diskUsage(project: Project) {
   const folders = (project.diskDirectories ?? []).map(folder => ({ name: folder.name + '/', size: folder.bytes }))
@@ -31,26 +30,22 @@ export function ProjectStorageChart({ project }: { project: Project }) {
     ...ordered.slice(0, colors.length - 1),
     { name: 'Остальное', size: ordered.slice(colors.length - 1).reduce((sum, item) => sum + item.size, 0) },
   ]
-  let offset = 0
-  const stops = parts.map(({ size }, index) => {
-    const start = offset
-    offset += size / total * 100
-    return `${colors[index]} ${start}% ${offset}%`
-  })
   return (
     <section className="project-info-card dash-section project-storage">
       <div className="project-storage-heading">
         <h2><ChartPie size={18} /> {ram ? 'Память контейнеров' : 'Место на диске'}</h2>
-        <div className="machine-history-range" role="group" aria-label="Ресурс проекта">
-          <button type="button" aria-pressed={!ram} onClick={() => setRam(false)}>Диск</button>
-          <button type="button" aria-pressed={ram} onClick={() => setRam(true)}>RAM</button>
-        </div>
+        <GlassTabs size="sm" className="app-segments machine-history-range" aria-label="Ресурс проекта"
+          value={ram ? 'ram' : 'disk'} onValueChange={value => setRam(value === 'ram')}
+          options={[
+            { value: 'disk', label: 'Диск' },
+            { value: 'ram', label: 'RAM' },
+          ]} />
       </div>
       {total > 0 ? (
         <div className="storage-breakdown">
-          <div className="storage-ring" aria-hidden="true" style={{ background: `conic-gradient(${stops.join(', ')})` }}>
-            <div><strong>{partial ? '≥ ' : approximate ? '≈ ' : ''}{bytes(total)}</strong>{ram ? 'RAM' : 'На диске'}</div>
-          </div>
+          <StorageRing parts={parts} total={total}>
+            <strong>{partial ? '≥ ' : approximate ? '≈ ' : ''}{bytes(total)}</strong>{ram ? 'RAM' : 'На диске'}
+          </StorageRing>
           <div>
             <ul aria-label="Распределение объёма">
               {parts.map(({ name, size }, index) => (

@@ -1,3 +1,4 @@
+import { GlassSelect } from '../shared/GlassSelect'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { BackupTable } from './BackupTable'
@@ -13,14 +14,12 @@ export function StorageBreakdown({ hosts, usedBytes }: { hosts: Host[]; usedByte
   const { data, isPending } = useQuery(dashboardStorageQuery)
 
   return (
-    <section className="dash-section storage-section" aria-labelledby="storage-title">
-      <h2 id="storage-title">Что занимает место</h2>
+    <section className="dash-section storage-section" aria-label="Что занимает место">
       {isPending ? <DashboardSectionLoading title="Загружаем сводку по дискам" detail="Использование томов, резервные копии и данные Docker" /> : (
         <div className="projects-panel">
-          <div className="project-toolbar storage-toolbar">
-            <h3>Использование дисков</h3>
-            {usedBytes !== null && <strong className="numeric">{bytes(usedBytes)} занято на томах ВМ</strong>}
-          </div>
+          {usedBytes !== null && (
+            <div className="project-toolbar storage-toolbar"><strong className="numeric">{bytes(usedBytes)} занято на томах ВМ</strong></div>
+          )}
           <div className="storage-hosts">
             {hosts.map(host => (
               <section className="storage-host" key={host.id} aria-label={host.hostname}>
@@ -57,10 +56,12 @@ export function BackupList({ hosts }: { hosts: Host[] }) {
             <h2>Резервные копии</h2>
             {backups.length > 0 && (
               <div className="project-controls">
-                <select aria-label="Сортировка резервных копий" value={sort} onChange={event => setSort(event.target.value)}>
-                  <option value="size">По размеру</option>
-                  <option value="project">По проекту</option>
-                </select>
+                <GlassSelect label="Сортировка резервных копий" value={sort}
+                  options={[
+                    { value: 'size', label: 'По размеру' },
+                    { value: 'project', label: 'По проекту' },
+                  ]}
+                  onChange={setSort} />
               </div>
             )}
           </div>

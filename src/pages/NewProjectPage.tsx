@@ -2,7 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
 import { CreateProjectForm } from '../components/NewProject/CreateProjectForm'
-import { DashboardSidebar } from '../components/shared/DashboardSidebar'
+import { DashboardBar } from '../components/shared/DashboardBar'
 import { dashboardQuery } from '../queries/dashboard'
 
 import { serverNavigation } from '../utils/shared/serverNavigation'
@@ -14,7 +14,7 @@ export function NewProjectPage() {
   const { error, name } = route.useSearch()
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar email={user.email} servers={serverNavigation(inventory)} />
+      <DashboardBar email={user.email} servers={serverNavigation(inventory)} />
       <main className="dash-main">
         <div className="dash-content">
           <Link to="/" search={{ tab: 'projects' }} className="project-back"><ArrowLeft size={16} /> Все проекты</Link>

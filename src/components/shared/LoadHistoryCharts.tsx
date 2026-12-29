@@ -1,3 +1,5 @@
+import { GlassTabs } from '../liquid-glass/glass-tabs'
+import { GlassCard } from '../liquid-glass/glass-card'
 import { cpuDetails, cpuUsage } from '../../utils/shared/cpu'
 import type { Host } from '../../types/shared/inventory'
 import { defineChart, lineY } from '@tanstack/charts'
@@ -6,13 +8,13 @@ import { scaleLinear } from '@tanstack/charts/scales/linear'
 import { scaleUtc } from '@tanstack/charts/scales/time'
 import { tooltip } from '@tanstack/charts/tooltip'
 import { Cpu, MemoryStick } from 'lucide-react'
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { machineSampleInterval } from '../../types/shared/machineHistory'
 import { bytes } from '../../utils/shared/formatBytes'
 import { magnitude } from '../../utils/shared/formatNumbers'
 
 const hour = 60 * 60_000
-const ranges = [{ label: '1 ч', hours: 1 }, { label: '6 ч', hours: 6 }, { label: '24 ч', hours: 24 }]
+const ranges = ['1', '6', '24'].map(value => ({ value, label: `${value} ч` }))
 const timeLabel = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' })
 const tooltipDate = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', dateStyle: 'medium', timeStyle: 'short' })
 const metrics = [
@@ -30,16 +32,14 @@ interface Props {
   ramUnit: 'percent' | 'bytes'
   ramTotalBytes?: number
   cpuInfo?: Host['cpuInfo']
-  description?: string
   controls?: ReactNode
   selection?: ReactNode
   emptyMessage?: string
 }
 
 export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit, ramTotalBytes, cpuInfo,
-  description = 'Замеры раз в минуту · МСК', controls, selection, emptyMessage = 'За выбранный период пока нет замеров.' }: Props) {
+  controls, selection, emptyMessage = 'За выбранный период пока нет замеров.' }: Props) {
   const [hours, setHours] = useState(1)
-  const titleId = useId()
   const latestCpu = useMemo(() => {
     const latest = new Map<string, Sample>()
     for (const sample of samples) {
@@ -116,28 +116,19 @@ export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit
   }, [samples, series, updatedAt, hours, ramUnit, ramTotalBytes, cpuInfo])
 
   return (
-    <section className="machine-history" aria-labelledby={titleId}>
+    <section className="machine-history" aria-label="История нагрузки">
       <div className="machine-history-toolbar">
-        <div>
-          <h3 id={titleId}>История нагрузки</h3>
-          <p>{description}</p>
-        </div>
         <div className="machine-history-controls">
           {controls}
-          <div className="machine-history-range" aria-label="Период графиков" role="group">
-            {ranges.map(range => (
-              <button type="button" key={range.hours} aria-pressed={hours === range.hours} onClick={() => setHours(range.hours)}>
-                {range.label}
-              </button>
-            ))}
-          </div>
+          <GlassTabs className="app-segments" size="sm" aria-label="Период графиков"
+            options={ranges} value={String(hours)} onValueChange={value => setHours(Number(value))} />
         </div>
       </div>
       {selection}
       {isError && <p className="dash-alert" role="status">Не удалось обновить историю нагрузки.</p>}
       <div className="machine-grid">
         {charts.map(({ key, title, icon: Icon, capacity, hasData, definition }) => (
-          <div className="machine-card machine-chart" key={key}>
+          <GlassCard className="machine-card machine-chart" key={key}>
             <h4><Icon size={16} aria-hidden="true" /> {title}</h4>
             <ul aria-label="Ряды данных" className="machine-chart-legend">
               {series.map(item => <li key={item.id}><span style={{ backgroundColor: item.color }} />{item.label}
@@ -151,7 +142,7 @@ export function LoadHistoryCharts({ samples, series, updatedAt, isError, ramUnit
                 {emptyMessage}
                 {capacity !== undefined && <span>Всего на ВМ {bytes(capacity)}</span>}
               </p>}
-          </div>
+          </GlassCard>
         ))}
       </div>
     </section>

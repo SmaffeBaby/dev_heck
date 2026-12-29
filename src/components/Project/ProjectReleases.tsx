@@ -1,3 +1,6 @@
+import { GlassDialog } from '../shared/GlassDialog'
+import { toast } from '../liquid-glass/glass-toast'
+import { GlassButton } from '../liquid-glass/glass-button'
 import { useRef, useState } from 'react'
 import { deleteProjectReleases } from '../../services/projects/projectReleases'
 import type { ProjectRelease } from '../../types/shared/projectReleases'
@@ -14,7 +17,6 @@ export function ProjectReleases({ environment, project }: { environment: Environ
   const [targets, setTargets] = useState<ProjectRelease[]>([])
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
 
   const currentKnown = data?.releases.some(release => release.current)
   const canDelete = (release: ProjectRelease) => Boolean(
@@ -30,7 +32,6 @@ export function ProjectReleases({ environment, project }: { environment: Environ
   function confirmRemoval(releases: ProjectRelease[]) {
     setTargets(releases)
     setError('')
-    setNotice('')
     dialog.current?.showModal()
   }
 
@@ -45,7 +46,7 @@ export function ProjectReleases({ environment, project }: { environment: Environ
         setError(result.error)
       } else {
         setSelected([])
-        setNotice(versions.length === 1 ? `Релиз ${versions[0].slice(0, 10)} удалён.` : `Удалено релизов: ${versions.length}.`)
+        toast.success(versions.length === 1 ? `Релиз ${versions[0].slice(0, 10)} удалён.` : `Удалено релизов: ${versions.length}.`)
       }
     } catch {
       setError('Не удалось подтвердить удаление. Проверьте обновлённый список релизов.')
@@ -64,7 +65,7 @@ export function ProjectReleases({ environment, project }: { environment: Environ
         {isFetching ? 'Измеряем релизы и кэши сборок…' : (
           <div className="project-releases-error">
             <span>Не удалось получить релизы и кэши сборок.</span>
-            <button type="button" className="refresh-button" onClick={() => void refetch()}><RefreshCw size={15} /> Повторить</button>
+            <GlassButton size="sm" pull={false} type="button" className="refresh-button" onClick={() => void refetch()}><RefreshCw size={15} /> Повторить</GlassButton>
           </div>
         )}
       </div>
@@ -85,16 +86,15 @@ export function ProjectReleases({ environment, project }: { environment: Environ
             </label>
             {checked.length > 0 && (
               <>
-                <button type="button" className="refresh-button" disabled={busy} onClick={() => setSelected([])}>Снять выбор</button>
-                <button type="button" className="project-delete-button" disabled={busy} onClick={() => confirmRemoval(checked)}>
+                <GlassButton size="sm" pull={false} type="button" className="refresh-button" disabled={busy} onClick={() => setSelected([])}>Снять выбор</GlassButton>
+                <GlassButton size="sm" pull={false} type="button" className="project-delete-button" disabled={busy} onClick={() => confirmRemoval(checked)}>
                   <Trash2 size={15} /> Удалить выбранные ({checked.length})
-                </button>
+                </GlassButton>
               </>
             )}
           </div>
         )}
         {error && <p className="dash-alert" role="alert">{error}</p>}
-        {notice && <p className="dash-muted" role="status">{notice}</p>}
         {isError && <p className="dash-alert" role="status">Не удалось обновить статусы. Удаление временно недоступно.</p>}
         {!data.imagesAvailable && <p className="dash-muted">Список образов Docker недоступен.</p>}
         {!data.releases.length && <p className="dash-muted">{data.imagesAvailable ? 'Сохранённые релизы не найдены.' : 'Каталоги релизов не найдены.'}</p>}
@@ -127,17 +127,17 @@ export function ProjectReleases({ environment, project }: { environment: Environ
                     {total === null ? '' : partial ? '≥ ' : release.images.length ? '≈ ' : ''}{bytes(total)}
                   </span>
                   {canDelete(release) && !checked.length && (
-                    <button className="project-delete-button" type="button" disabled={busy}
+                    <GlassButton size="sm" pull={false} className="project-delete-button" type="button" disabled={busy}
                       aria-label={`Удалить релиз ${release.version}`} onClick={() => confirmRemoval([release])}>
                       <Trash2 size={15} /> Удалить
-                    </button>
+                    </GlassButton>
                   )}
                 </div>
               </li>
             )
           })}
         </ul>
-        <dialog ref={dialog} className="project-delete-dialog" aria-labelledby="release-delete-title"
+        <GlassDialog ref={dialog} className="project-delete-dialog" aria-labelledby="release-delete-title"
           onCancel={event => { if (deleting) event.preventDefault() }}>
           <form onSubmit={event => { event.preventDefault(); void removeReleases() }}>
             <h2 id="release-delete-title">{single ? 'Удалить предыдущий релиз?' : 'Удалить выбранные релизы?'}</h2>
@@ -150,13 +150,13 @@ export function ProjectReleases({ environment, project }: { environment: Environ
               Для восстановления потребуется повторное развёртывание.</p>
             {!targetsAllowed && <p className="dash-alert" role="alert">Статусы изменились. Проверьте выбор релизов.</p>}
             <div className="project-delete-actions">
-              <button type="button" className="refresh-button" disabled={deleting} onClick={() => dialog.current?.close()}>Отмена</button>
-              <button type="submit" className="project-delete-button confirm" disabled={busy || !targetsAllowed}>
+              <GlassButton size="sm" pull={false} type="button" className="refresh-button" disabled={deleting} onClick={() => dialog.current?.close()}>Отмена</GlassButton>
+              <GlassButton material="tinted" size="sm" type="submit" className="project-delete-button confirm" disabled={busy || !targetsAllowed}>
                 {deleting ? 'Удаляем…' : single ? 'Удалить релиз' : `Удалить (${targets.length})`}
-              </button>
+              </GlassButton>
             </div>
           </form>
-        </dialog>
+        </GlassDialog>
       </section>
       <section className="project-info-card dash-section">
         <h2><HardDrive size={18} /> Кэши сборок</h2>

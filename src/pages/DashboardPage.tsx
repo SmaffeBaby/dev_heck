@@ -1,3 +1,5 @@
+import { GlassLayer } from '../components/liquid-glass/glass-layer'
+import { GlassButton } from '../components/liquid-glass/glass-button'
 import { Link } from '@tanstack/react-router'
 import { Archive, ArrowLeft, CircleAlert, FolderOpen, Server, LoaderCircle, RefreshCw, Terminal } from 'lucide-react'
 import { DashboardOverviewLoading, MachineHistoryLoading } from '../components/Dashboard/DashboardLoading'
@@ -5,13 +7,12 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'rea
 import { ProjectsTable } from '../components/Dashboard/ProjectsTable'
 import { StorageBreakdown, BackupList } from '../components/Dashboard/StorageBreakdown'
 import { VirtualMachineCard } from '../components/Dashboard/VirtualMachineCard'
-import { DashboardSidebar } from '../components/shared/DashboardSidebar'
+import { DashboardBar } from '../components/shared/DashboardBar'
 import { useDashboardPage } from '../composables/Dashboard/useDashboardPage'
 import { serverNavigation } from '../utils/shared/serverNavigation'
 import type { Environment } from '../types/shared/inventory'
 
 const MachineHistoryCharts = lazy(() => import('../components/Dashboard/MachineHistoryCharts'))
-const time = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
 function NearViewport({ children, placeholder }: { children: ReactNode; placeholder: ReactNode }) {
   const target = useRef<HTMLDivElement>(null)
@@ -37,13 +38,12 @@ function NearViewport({ children, placeholder }: { children: ReactNode; placehol
 }
 
 export function DashboardPending({ email, server }: { email: string | null; server?: Environment }) {
-  const title = server === 'dev' ? 'Dev-projects' : server === 'crm' ? 'CRM' : 'Обзор сервера'
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar email={email} />
+      <DashboardBar email={email} />
       <main className="dash-main">
         <div className="dash-content">
-          <header className="page-heading"><h1>{title}</h1></header>
+          {server && <header className="page-heading"><h1>{server === 'dev' ? 'Dev-projects' : 'CRM'}</h1></header>}
           <DashboardOverviewLoading />
         </div>
       </main>
@@ -60,7 +60,7 @@ export function DashboardPage() {
 
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar email={email} servers={serverNavigation(inventory)} />
+      <DashboardBar email={email} servers={serverNavigation(inventory)} />
 
       <main className="dash-main">
         <div className="dash-content">
@@ -69,21 +69,33 @@ export function DashboardPage() {
               <ArrowLeft size={16} aria-hidden="true" /> Назад
             </Link>
           )}
-          <header className="page-heading">
-            <div>
-              <h1>{selection === 'all' ? 'Обзор сервера' : active[0]?.label}</h1>
-              {selection !== 'all' && <p>{active[0]?.hostname}</p>}
-            </div>
+          <header className="page-heading server-heading">
+            {selection !== 'all' && <div>
+              <h1>{active[0]?.label}</h1>
+              <p>{active[0]?.hostname}</p>
+            </div>}
+            <nav className="project-tabs dashboard-tabs" aria-label="Разделы сервера" data-glass-host="">
+              <GlassLayer surface="frosted" swell={false} />
+              <Link to="/" search={{ server }} activeOptions={{ exact: true }} resetScroll={false}>
+                <Server size={17} aria-hidden="true" /> О сервере
+              </Link>
+              <Link to="/" search={{ server, tab: 'projects', removed }} activeOptions={{ exact: true }} resetScroll={false}>
+                <FolderOpen size={17} aria-hidden="true" /> Проекты <span>{online ? count : '—'}</span>
+              </Link>
+              <Link to="/" search={{ server, tab: 'backups' }} activeOptions={{ exact: true }} resetScroll={false}>
+                <Archive size={17} aria-hidden="true" /> Резервные копии
+              </Link>
+            </nav>
             <div className="page-actions">
-              <span className={`update-time${updating && !refreshing ? ' update-time-busy' : ''}`} role="status">
-                {refreshing ? 'Обновляем сводку' : updating ? (
-                  <><LoaderCircle size={14} className="spin" aria-hidden="true" /> Обновляем данные ВМ и проектов</>
-                ) : `Обновлено в ${time.format(new Date(inventory.updatedAt))}`}
-              </span>
-              <button type="button" className="refresh-button" onClick={refresh} disabled={refreshing}>
+              {updating && !refreshing && (
+                <span className="update-time update-time-busy" role="status">
+                  <LoaderCircle size={14} className="spin" aria-hidden="true" /> Обновляем данные ВМ и проектов
+                </span>
+              )}
+              <GlassButton size="sm" pull={false} type="button" className="refresh-button" onClick={refresh} disabled={refreshing}>
                 <RefreshCw size={16} className={refreshing ? 'spin' : undefined} aria-hidden="true" />
                 {refreshing ? 'Обновляем…' : 'Обновить'}
-              </button>
+              </GlassButton>
             </div>
           </header>
 
@@ -92,18 +104,6 @@ export function DashboardPage() {
               {failedRefresh ? 'Не удалось обновить показатели.' : online ? 'Часть виртуальных машин недоступна. Сводка учитывает только полученные данные.' : 'Не удалось получить данные виртуальных машин.'}
             </div>
           )}
-
-          <nav className="project-tabs dashboard-tabs" aria-label="Разделы сервера">
-            <Link to="/" search={{ server }} activeOptions={{ exact: true }} resetScroll={false}>
-              <Server size={17} aria-hidden="true" /> О сервере
-            </Link>
-            <Link to="/" search={{ server, tab: 'projects', removed }} activeOptions={{ exact: true }} resetScroll={false}>
-              <FolderOpen size={17} aria-hidden="true" /> Проекты <span>{online ? count : '—'}</span>
-            </Link>
-            <Link to="/" search={{ server, tab: 'backups' }} activeOptions={{ exact: true }} resetScroll={false}>
-              <Archive size={17} aria-hidden="true" /> Резервные копии
-            </Link>
-          </nav>
 
           {tab === 'projects' ? (
             <>
@@ -117,18 +117,18 @@ export function DashboardPage() {
               <section aria-labelledby="machines-title" className="dash-section">
                 {selection !== 'all' && (
                   <div className="machine-actions">
-                    <Link to="/console/$environment" params={{ environment: selection }} className="refresh-button">
+                    <GlassButton asChild size="sm" pull={false}><Link to="/console/$environment" params={{ environment: selection }} className="refresh-button">
                       <Terminal size={16} aria-hidden="true" /> Консоль
-                    </Link>
+                    </Link></GlassButton>
                   </div>
                 )}
-                <h2 id="machines-title">Виртуальные машины</h2>
+                <h2 id="machines-title" className="sr-only">Виртуальные машины</h2>
                 <div className="machine-grid">{active.map(host => <VirtualMachineCard key={host.id} host={host} />)}</div>
                 <NearViewport placeholder={<div className="machine-charts-placeholder" aria-hidden="true" />}>
                   <Suspense fallback={<MachineHistoryLoading />}><MachineHistoryCharts hosts={active} /></Suspense>
                 </NearViewport>
               </section>
-              <NearViewport placeholder={<section className="dash-section"><h2>Что занимает место</h2></section>}>
+              <NearViewport placeholder={<div className="dash-section" aria-hidden="true" />}>
                 <StorageBreakdown hosts={active} usedBytes={hasDiskData ? capacity.usedBytes : null} />
               </NearViewport>
             </>

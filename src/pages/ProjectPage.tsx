@@ -1,3 +1,5 @@
+import { GlassLayer } from '../components/liquid-glass/glass-layer'
+import { GlassButton } from '../components/liquid-glass/glass-button'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, Braces, CircleAlert, ExternalLink, FileText, Folder, FolderOpen, LayoutGrid, Package, Server, ShieldCheck } from 'lucide-react'
@@ -12,7 +14,7 @@ import { ProjectPrompts } from '../components/Project/ProjectPrompts'
 import { ProjectOverview } from '../components/Project/ProjectOverview'
 import { ProjectReleases } from '../components/Project/ProjectReleases'
 import { ProjectStack } from '../components/Project/ProjectStack'
-import { DashboardSidebar } from '../components/shared/DashboardSidebar'
+import { DashboardBar } from '../components/shared/DashboardBar'
 import { DockerIcon } from '../components/shared/DockerIcon'
 import { GitHubIcon } from '../components/shared/GitHubIcon'
 import { ProjectFavicon } from '../components/shared/ProjectFavicon'
@@ -46,7 +48,7 @@ function ProjectPageContent({ email, host, project, metadata, siteUrl, servers, 
 
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar email={email} servers={servers} />
+      <DashboardBar email={email} servers={servers} />
       <main className="dash-main">
         <div className="dash-content">
           <Link to="/" search={{ tab: 'projects' }} className="project-back"><ArrowLeft size={16} /> Все проекты</Link>
@@ -60,14 +62,15 @@ function ProjectPageContent({ email, host, project, metadata, siteUrl, servers, 
               <div className="project-context"><span><Server size={15} /> {host.label} · {host.hostname}</span>{project && <code><Folder size={15} /> {project.path}</code>}</div>
             </div>
             <div className="project-controls">
-              {publishedUrl && <a className="project-primary" href={publishedUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} /> Открыть сайт</a>}
+              {publishedUrl && <GlassButton asChild material="tinted" size="sm"><a className="project-primary" href={publishedUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} /> Открыть сайт</a></GlassButton>}
               {project && !project.managedDeployment && host.id === 'dev' && isProjectName(projectName) && <DeleteProjectDialog key={projectName} name={projectName} />}
             </div>
           </header>
           {deleteError && <p className="dash-alert" role="alert"><CircleAlert size={18} /> {deleteProjectErrors[deleteError]} {deleteError === 'active' && <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'containers' }}>К контейнерам</Link>}</p>}
           {project ? (
             <>
-              <nav className="project-tabs" aria-label="Разделы проекта">
+              <nav className="project-tabs" aria-label="Разделы проекта" data-glass-host="">
+                <GlassLayer surface="frosted" swell={false} />
                 <Link from="/projects/$environment/$projectName" to="." search={{}} activeOptions={{ exact: true }} aria-current={tab === 'overview' ? 'page' : undefined}><LayoutGrid size={17} /> Обзор</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'git' }} activeOptions={{ exact: true }} aria-current={tab === 'git' ? 'page' : undefined}><GitHubIcon size={17} /> Git-проекта</Link>
                 <Link from="/projects/$environment/$projectName" to="." search={{ tab: 'containers' }} activeOptions={{ exact: true }} aria-current={tab === 'containers' ? 'page' : undefined}><DockerIcon size={17} /> Контейнеры</Link>

@@ -1,3 +1,4 @@
+import { GlassTabs } from '../liquid-glass/glass-tabs'
 import { useState } from 'react'
 import type { CertificateCheck, Host } from '../../types/shared/inventory'
 import { projectPorts, type PortView } from '../../utils/Dashboard/projectPorts'
@@ -19,10 +20,12 @@ export function ProjectPortsPanel({ hosts, certificates }: { hosts: Host[]; cert
   return (
     <section id="project-ports" aria-label="Список портов" className="dash-section projects-panel project-ports">
       <div className="project-toolbar">
-        <div className="ports-controls" role="group" aria-label="Вид портов">
-          <button type="button" aria-pressed={view === 'published'} onClick={() => setView('published')}>Опубликованные и HTTPS</button>
-          <button type="button" aria-pressed={view === 'internal'} onClick={() => setView('internal')}>Внутренние Docker</button>
-        </div>
+        <GlassTabs size="sm" className="app-segments ports-controls" aria-label="Вид портов"
+          value={view} onValueChange={value => setView(value === 'internal' ? 'internal' : 'published')}
+          options={[
+            { value: 'published', label: 'Опубликованные и HTTPS' },
+            { value: 'internal', label: 'Внутренние Docker' },
+          ]} />
         <div className="certificate-toolbar">
           <ProjectFilter options={options} selected={selected} onChange={setSelected} />
           <ProjectOrderSelect order={order} onChange={setOrder} />

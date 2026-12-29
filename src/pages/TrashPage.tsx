@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router'
-import { DashboardSidebar } from '../components/shared/DashboardSidebar'
+import { DashboardBar } from '../components/shared/DashboardBar'
 import { TrashPanel } from '../components/Trash/TrashPanel'
 
 const route = getRouteApi('/trash')
@@ -9,10 +9,11 @@ export function TrashPage() {
   const { result } = route.useSearch()
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar email={email} servers={servers} />
+      <DashboardBar email={email} servers={servers} />
       <main className="dash-main">
         <div className="dash-content">
-          <header className="page-heading"><div><h1>Корзина</h1><p><code>~/dev-projects/.trash</code> · Dev-ВМ</p></div></header>
+          <h1 className="sr-only">Корзина</h1>
+          <p className="section-context"><code>~/dev-projects/.trash</code> · Dev-ВМ</p>
           <TrashPanel entries={entries} result={result} />
         </div>
       </main>

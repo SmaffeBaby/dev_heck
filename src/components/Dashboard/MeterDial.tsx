@@ -14,6 +14,7 @@ function share(size: number, capacity: number) {
 }
 
 interface MeterDialProps {
+  hideTotal?: boolean
   used: number | null
   total: number
   color?: string
@@ -21,7 +22,7 @@ interface MeterDialProps {
   selected?: Segment
 }
 
-export function MeterDial({ used, total, color, items, selected }: MeterDialProps) {
+export function MeterDial({ used, total, color, items, selected, hideTotal }: MeterDialProps) {
   const size = used ?? 0
   const parts = items ?? [{ size, color }]
   const measured = parts.reduce((sum, item) => sum + item.size, 0)
@@ -51,7 +52,7 @@ export function MeterDial({ used, total, color, items, selected }: MeterDialProp
             opacity={selected && !active ? 0.25 : 1} />
         })}
       </svg>
-      <strong>{used === null ? '—' : share(selected?.size ?? used, total)}</strong>
+      {(!hideTotal || selected) && <strong>{used === null ? '—' : share(selected?.size ?? used, total)}</strong>}
     </span>
   )
 }

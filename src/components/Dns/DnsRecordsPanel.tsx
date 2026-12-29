@@ -1,5 +1,10 @@
+import { GlassInput } from '../liquid-glass/glass-input'
+import { GlassDialog } from '../shared/GlassDialog'
+import { toast } from '../liquid-glass/glass-toast'
+import { GlassSelect } from '../shared/GlassSelect'
+import { GlassButton } from '../liquid-glass/glass-button'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, RefreshCw, Search, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { checkDnsRecord, deleteDnsRecords, getDnsRecords } from '../../services/dns/dnsRecords'
 import { dnsRecordDomain, dnsZone, isDnsType, isTimewebRecordId, type DnsCheckStatus, type DnsRecord, type DnsSnapshot } from '../../types/shared/dns'
@@ -30,7 +35,6 @@ export function DnsRecordsPanel({ projectNames }: { projectNames: string[] }) {
   const [type, setType] = useState('')
   const [domain, setDomain] = useState('')
   const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>({ key: 'name', descending: false })
-  const [added, setAdded] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
   const [confirmRecords, setConfirmRecords] = useState<DnsRecord[]>([])
   const deleteDialog = useRef<HTMLDialogElement>(null)
@@ -128,26 +132,22 @@ export function DnsRecordsPanel({ projectNames }: { projectNames: string[] }) {
   return (
     <section className="project-info-card dns-panel" aria-label="Список DNS-записей">
       <div className="dns-toolbar">
-        <label className="dns-domain-filter">
+        <div className="dns-domain-filter">
           <span>Домен</span>
-          <select aria-label="Фильтр по домену" value={selectedDomain} onChange={event => setDomain(event.target.value)}>
-            <option value="">Все</option>
-            {domains.map(name => <option key={name}>{name}</option>)}
-          </select>
-          <ChevronDown size={16} aria-hidden="true" />
-        </label>
-        <label className="dns-search">
-          <Search size={16} aria-hidden="true" />
-          <input type="search" aria-label="Поиск по DNS-записям" placeholder="Поиск по записям" value={search}
-            onChange={event => setSearch(event.target.value)} />
-        </label>
-        <button className="refresh-button dns-refresh" disabled={busy} onClick={() => { recheck.reset(); void refetch() }}>
+          <GlassSelect label="Фильтр по домену" value={selectedDomain}
+            options={[{ value: '', label: 'Все' }, ...domains.map(domain => ({ value: domain, label: domain }))]}
+            onChange={setDomain} />
+        </div>
+        <GlassInput size="sm" className="dns-search" start={<Search size={16} aria-hidden="true" />}
+          clearLabel="Очистить поиск" type="search" aria-label="Поиск по DNS-записям" placeholder="Поиск по записям" value={search}
+            onValueChange={setSearch} />
+        <GlassButton size="sm" pull={false} className="refresh-button dns-refresh" disabled={busy} onClick={() => { recheck.reset(); void refetch() }}>
           <RefreshCw size={15} className={isFetching ? 'spin' : undefined} aria-hidden="true" />
           {isFetching ? 'Проверяем…' : 'Проверить все'}
-        </button>
+        </GlassButton>
         <AddDnsRecordDialog domains={domains} selectedDomain={selectedDomain} selectedType={type}
           onAdded={recordType => {
-            setAdded(true)
+            toast.success('Запись добавлена в Timeweb Cloud.')
             setSearch('')
             setDomain('')
             setType(recordType)
@@ -167,12 +167,12 @@ export function DnsRecordsPanel({ projectNames }: { projectNames: string[] }) {
             Выбрано записей: {selected.length}
             {hiddenSelectedCount > 0 && ` · скрыто фильтрами: ${hiddenSelectedCount}`}
           </span>
-          <button type="button" className="refresh-button" disabled={busy} onClick={() => setSelectedIds(new Set())}>
+          <GlassButton size="sm" pull={false} type="button" className="refresh-button" disabled={busy} onClick={() => setSelectedIds(new Set())}>
             Снять выбор
-          </button>
-          <button type="button" className="project-delete-button" disabled={busy} onClick={() => confirmDeletion(selected)}>
+          </GlassButton>
+          <GlassButton size="sm" pull={false} type="button" className="project-delete-button" disabled={busy} onClick={() => confirmDeletion(selected)}>
             <Trash2 size={15} aria-hidden="true" /> Удалить выбранные
-          </button>
+          </GlassButton>
         </div>
       )}
       {(deletedCount > 0 || absentCount > 0) && (
@@ -192,7 +192,6 @@ export function DnsRecordsPanel({ projectNames }: { projectNames: string[] }) {
           })}</ul>
         </div>
       )}
-      {added && <p className="dns-source dns-add-result" role="status">Запись добавлена в Timeweb Cloud.</p>}
       {data && (
         <p className="dns-source">
           {data.source === 'timeweb'
@@ -265,18 +264,18 @@ export function DnsRecordsPanel({ projectNames }: { projectNames: string[] }) {
                     <td>
                       <div className="dns-row-actions">
                         {isDnsType(record.type) && (
-                          <button className="refresh-button dns-recheck" disabled={busy}
+                          <GlassButton size="sm" pull={false} className="refresh-button dns-recheck" disabled={busy}
                             aria-label={`Проверить ${record.type} ${record.name}, ${record.value}`}
                             onClick={() => recheck.mutate(record)}>
                             {checking ? 'Проверяем…' : 'Проверить'}
-                          </button>
+                          </GlassButton>
                         )}
                         {deletable && (
-                          <button className="project-delete-button dns-delete-row" type="button" disabled={busy}
+                          <GlassButton size="sm" pull={false} className="project-delete-button dns-delete-row" type="button" disabled={busy}
                             aria-label={`Удалить ${record.type} ${record.name}, ${record.value}`} title="Удалить запись"
                             onClick={() => confirmDeletion([record])}>
                             <Trash2 size={15} aria-hidden="true" />
-                          </button>
+                          </GlassButton>
                         )}
                       </div>
                     </td>
@@ -292,13 +291,12 @@ export function DnsRecordsPanel({ projectNames }: { projectNames: string[] }) {
           </table>
         </div>
       )}
-      <dialog ref={deleteDialog} className="project-delete-dialog dns-delete-dialog"
+      <GlassDialog ref={deleteDialog} className="project-delete-dialog dns-delete-dialog"
         aria-labelledby="dns-delete-heading" aria-describedby="dns-delete-description"
         onCancel={event => { if (removal.isPending) event.preventDefault() }}>
         <form onSubmit={event => {
           event.preventDefault()
           if (!busy && confirmRecords.length) {
-            setAdded(false)
             removal.mutate(confirmRecords)
           }
         }}>
@@ -310,14 +308,14 @@ export function DnsRecordsPanel({ projectNames }: { projectNames: string[] }) {
             ))}
           </ul>
           <div className="project-delete-actions">
-            <button type="button" autoFocus className="refresh-button" disabled={removal.isPending}
-              onClick={() => deleteDialog.current?.close()}>Отмена</button>
-            <button type="submit" className="project-delete-button confirm" disabled={busy || !confirmRecords.length}>
+            <GlassButton size="sm" pull={false} type="button" autoFocus className="refresh-button" disabled={removal.isPending}
+              onClick={() => deleteDialog.current?.close()}>Отмена</GlassButton>
+            <GlassButton material="tinted" size="sm" type="submit" className="project-delete-button confirm" disabled={busy || !confirmRecords.length}>
               {removal.isPending ? 'Удаляем…' : `Удалить (${confirmRecords.length})`}
-            </button>
+            </GlassButton>
           </div>
         </form>
-      </dialog>
+      </GlassDialog>
     </section>
   )
 }

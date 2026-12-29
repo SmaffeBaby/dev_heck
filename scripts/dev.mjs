@@ -1,12 +1,7 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { watch } from 'node:fs'
-import { createServer } from 'vite'
 import './monaco-assets.mjs'
-
-const vite = await createServer({ server: { host: '0.0.0.0', strictPort: true } })
-await vite.listen()
-vite.printUrls()
 
 let backend
 let building = false
@@ -44,3 +39,9 @@ for (const path of ['backend/src', 'backend/Cargo.toml', 'backend/Cargo.lock', '
   })
 }
 await rebuild()
+
+// Keep Vite's dependency optimizer out of the initial Cargo build.
+const { createServer } = await import('vite')
+const vite = await createServer({ server: { host: '0.0.0.0', strictPort: true } })
+await vite.listen()
+vite.printUrls()

@@ -23,6 +23,8 @@ services:
         required: false
         format: raw
     environment:
+      # Leave memory for Vite and Supabase during a cold Rust build.
+      CARGO_BUILD_JOBS: "1"
       VITE_SUPABASE_URL: /supabase
       VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY}
       DEV_CHECK_TLS_HOST: tls

@@ -1,3 +1,4 @@
+import { Switch as GlassSwitch } from '../liquid-glass/controls/Switch'
 import { canChangeContainer, type useContainerActions } from '../../composables/Project/useContainerActions'
 
 const pendingLabels = {
@@ -19,19 +20,10 @@ export function ProjectPowerSwitch({ actions }: { actions: ReturnType<typeof use
   const actionLabel = active ? 'Остановить все контейнеры проекта' : 'Запустить все контейнеры проекта'
 
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={active}
-      aria-label="Питание проекта"
-      aria-busy={busy}
-      className="project-power-switch"
-      disabled={busy || Boolean(listError) || !canSwitch}
-      title={listError ?? (canSwitch ? actionLabel : label)}
-      onClick={() => void execute(nextAction, 'all')}
-    >
-      <span className="project-power-track" aria-hidden="true" />
-      <span>{label}</span>
-    </button>
+    <div className="project-power-switch" aria-busy={busy} title={listError ?? (canSwitch ? actionLabel : label)}>
+      <GlassSwitch label={label} aria-label="Питание проекта" color="#25834d" size="sm"
+        checked={active} disabled={busy || Boolean(listError) || !canSwitch}
+        onChange={next => { if (next !== active) void execute(nextAction, 'all') }} />
+    </div>
   )
 }

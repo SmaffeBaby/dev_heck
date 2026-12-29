@@ -387,7 +387,7 @@ def project(path, container_rows, releases):
             continue
         name, image = row['Names'], row['Image']
         ports = metadata['ports'] if metadata else {}
-        services.append({'name': name, 'image': image, 'memoryBytes': row.get('memory'), 'ports': ports})
+        services.append({'name': name, 'image': image, 'state': row.get('State'), 'memoryBytes': row.get('memory'), 'ports': ports})
         for tag in image_stack(image):
             evidence.setdefault(tag, technology_evidence())['containers'].append(name)
 

@@ -1,12 +1,18 @@
+import { GlassInput } from '../liquid-glass/glass-input'
+import { GlassSelect } from '../shared/GlassSelect'
+import { GlassButton } from '../liquid-glass/glass-button'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ChevronRight, ExternalLink, FolderOpen, Plus, Search } from 'lucide-react'
+import { CircleHelp, CirclePause, CirclePlay, CircleStop, ChevronRight, ExternalLink, FolderOpen, Plus, Search } from 'lucide-react'
 import { dashboardProjectMetadataQuery } from '../../queries/dashboard'
 import type { CertificateCheck, Host, Project } from '../../types/shared/inventory'
 import type { Sort } from '../../utils/Dashboard/projectList'
 import { projectWebsite } from '../../utils/Dashboard/projectWebsite'
 import { bytes } from '../../utils/shared/formatBytes'
 import { ProjectDiskSize } from '../Project/ProjectDiskSize'
+import { DockerIcon } from '../shared/DockerIcon'
+import { StorageMeterPanel } from './StorageMeter'
+import { storageColors, percent } from '../shared/StorageRing'
 import { ProjectFavicon } from '../shared/ProjectFavicon'
 
 interface Props {
@@ -18,6 +24,74 @@ interface Props {
   onQueryChange: (value: string) => void
   sort: Sort
   onSortChange: (value: Sort) => void
+}
+
+const projectStates = {
+  running: { icon: CirclePlay, label: 'Запущен' },
+  paused: { icon: CirclePause, label: 'Пауза' },
+  unknown: { icon: CircleHelp, label: 'Статус неизвестен' },
+  stopped: { icon: CircleStop, label: 'Стоп' },
+}
+
+function ProjectStatus({ project, host }: { project: Project; host: Host }) {
+  const status = project.services.some(service => service.state === 'running') ? 'running'
+    : project.services.some(service => service.state === 'paused') ? 'paused'
+    : !host.dockerPortsAvailable || project.services.some(service => !service.state) ? 'unknown'
+    : 'stopped'
+  const { icon: Icon, label } = projectStates[status]
+
+  return (
+    <span role="img" className="project-state" data-state={status} aria-label={label} title={label}>
+      <Icon size={17} aria-hidden="true" />
+    </span>
+  )
+}
+
+function share(value: number) {
+  return value > 0 && value < 0.001 ? '< 0,1%' : percent.format(value)
+}
+
+function ContainerMemory({ used, partial, capacity }: {
+  used: number | null
+  partial: boolean
+  capacity?: number
+}) {
+  const ratio = used !== null && capacity !== undefined && capacity > 0 ? used / capacity : null
+  return (
+    <div className="container-ram" title={partial ? 'Получена память части контейнеров' : undefined}>
+      <div>
+        <span className="numeric">{partial ? '≥ ' : ''}{bytes(used)}</span>
+        {ratio !== null && <span>{share(ratio)}</span>}
+      </div>
+      {ratio !== null && (
+        <div className="ram-track" aria-hidden="true">
+          <div style={{ width: `${Math.min(100, ratio * 100)}%` }} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ProjectDiskChart({ projects }: { projects: Project[] }) {
+  const items = projects.flatMap(project =>
+    project.diskBytes == null || project.containerDiskBytes == null ? []
+      : [{ id: project.path, label: project.name, size: project.diskBytes + project.containerDiskBytes, partial: project.diskPartial }],
+  ).sort((a, b) => b.size - a.size).map((item, index) => ({
+    ...item, color: storageColors[index % storageColors.length],
+  }))
+  const total = items.reduce((sum, item) => sum + item.size, 0)
+  const incomplete = items.length < projects.length || items.some(item => item.partial)
+
+  if (!total) return null
+  return (
+    <div className="server-disk-chart">
+      <StorageMeterPanel defaultOpen hideTotal title="На диске" items={items} used={total} total={total}
+        aria-label={`Место на диске по проектам с контейнерами, около ${bytes(total)}`}
+        summary={`≈ ${bytes(total)} с контейнерами`}>
+        {incomplete && <p className="storage-note">Доли рассчитаны по доступным замерам.</p>}
+      </StorageMeterPanel>
+    </div>
+  )
 }
 
 function ProjectGroupTotals({ host }: { host: Host }) {
@@ -46,7 +120,10 @@ function ProjectGroupTotals({ host }: { host: Host }) {
 
   return (
     <tr className="project-row project-total">
-      <th scope="row">Итого по серверу</th>
+      <th scope="row">
+        Итого по серверу
+        <ProjectDiskChart projects={host.projects} />
+      </th>
       <td className="numeric" title={tooltip}>
         <span className="project-disk-number">
           <span>{directoriesPartial && measuredProjects.length > 0 ? '≥ ' : ''}{bytes(measuredProjects.length ? directoryBytes : null)}</span>
@@ -54,11 +131,10 @@ function ProjectGroupTotals({ host }: { host: Host }) {
         </span>
       </td>
       <td>
-        <span className="numeric" title={memoryPartial ? 'Получена память части контейнеров' : undefined}>
-          {memoryPartial ? '≥ ' : ''}{bytes(memoryBytes)}
-        </span>
-        {containersKnown && <small className="service-count">Контейнеров: {containers.size}</small>}
+        <ContainerMemory used={memoryBytes} partial={memoryPartial} capacity={host.memory?.totalBytes} />
+        {host.memory && host.memory.totalBytes > 0 && <small className="ram-capacity">Всего RAM: {bytes(host.memory.totalBytes)}</small>}
       </td>
+      <td><span className="docker-count"><DockerIcon size={20} /> {containersKnown ? containers.size : '—'}</span></td>
     </tr>
   )
 }
@@ -69,23 +145,35 @@ export function ProjectsTable({ groups, certificates, canCreate, visibleCount, q
   return (
     <section aria-label="Проекты" className="dash-section projects-panel">
       <div className="project-toolbar project-controls">
-        <label className="project-search"><Search size={16} /><input type="search" value={query} onChange={event => onQueryChange(event.target.value)} aria-label="Поиск по проекту или стеку" placeholder="Поиск по проекту или стеку" /></label>
-        <select aria-label="Сортировка проектов" value={sort} onChange={event => onSortChange(event.target.value as Sort)}>
-          <option value="name">По названию</option><option value="diskBytes">По размеру каталога</option><option value="memoryBytes">По RAM</option>
-        </select>
-        {canCreate && <Link to="/projects/new" className="project-primary"><Plus size={16} /> Добавить проект</Link>}
+        <GlassInput size="sm" className="project-search" start={<Search size={16} aria-hidden="true" />}
+          clearLabel="Очистить поиск" type="search" value={query} onValueChange={onQueryChange} aria-label="Поиск по проекту или стеку" placeholder="Поиск по проекту или стеку" />
+        <GlassSelect label="Сортировка проектов" value={sort}
+          options={[
+            { value: 'name', label: 'По названию' },
+            { value: 'diskBytes', label: 'По размеру каталога' },
+            { value: 'memoryBytes', label: 'По RAM' },
+          ]}
+          onChange={value => onSortChange(value as Sort)} />
+        {canCreate && <GlassButton asChild material="tinted" size="sm"><Link to="/projects/new" className="project-primary"><Plus size={16} /> Добавить проект</Link></GlassButton>}
         <span className="project-results" role="status">{query.trim() && `Найдено: ${visibleCount}`}</span>
       </div>
       <div className="project-table-wrap">
-        <table className="project-table">
-          <thead><tr><th scope="col">Проект</th><th scope="col">Каталог / с контейнерами</th><th scope="col" title="Суммарная RAM запущенных контейнеров проекта">RAM контейнеров</th></tr></thead>
+        <table className="project-table projects-list">
+          <thead>
+            <tr>
+              <th scope="col">Проект</th>
+              <th scope="col">Каталог / с контейнерами</th>
+              <th scope="col">RAM контейнеров</th>
+              <th scope="col">Контейнеры</th>
+            </tr>
+          </thead>
           {groups.filter(group => group.projects.length > 0).map(({ host, projects }) => (
             <tbody key={host.id}>
-              <tr className="project-group"><th scope="rowgroup" colSpan={3}><span><FolderOpen size={15} /> {host.label}</span></th></tr>
+              <tr className="project-group"><th scope="rowgroup" colSpan={4}><span><FolderOpen size={15} /> {host.label}</span></th></tr>
               {projects.map(project => {
+                const count = project.memoryBytes === null && !project.services.length ? null : project.services.length
                 const website = projectWebsite(host.id, project, certificates)
                 const metadata = website && websiteMetadata?.[website.url]
-                const status = project.services.length ? 'online' : host.dockerPortsAvailable ? 'off' : 'unknown'
                 return (
                   <tr key={project.path} className="project-row">
                     <th scope="row">
@@ -101,23 +189,30 @@ export function ProjectsTable({ groups, certificates, canCreate, visibleCount, q
                               <ExternalLink size={13} aria-hidden="true" /> {website.label}
                             </a>
                           )}
-                          <span className="project-runtime-status" data-status={status}>
-                            {status === 'online' ? 'В сети' : status === 'off' ? 'Выключен' : 'Статус неизвестен'}
-                          </span>
+                          <ProjectStatus project={project} host={host} />
                         </div>
                         {metadata?.description && <p className="project-description">{metadata.description}</p>}
                         <small className="project-path">{project.path}</small>
                       </div>
                     </th>
                     <td className="numeric"><ProjectDiskSize project={project} /></td>
-                    <td><span className="numeric" title={project.memoryPartial ? 'Получена память части контейнеров' : undefined}>{project.memoryPartial ? '≥ ' : ''}{bytes(project.memoryBytes)}</span>{project.services.length > 0 && <small className="service-count">Контейнеров: {project.services.length}</small>}</td>
+                    <td>
+                      <ContainerMemory used={project.memoryBytes} partial={project.memoryPartial} capacity={host.memory?.totalBytes} />
+                    </td>
+                    <td>
+                      <Link className="docker-count" to="/projects/$environment/$projectName"
+                        params={{ environment: host.id, projectName: project.name }} search={{ tab: 'containers' }}
+                        aria-label={`Контейнеры проекта ${project.name}: ${count ?? 'нет данных'}`}>
+                        <DockerIcon size={20} /> {count ?? '—'}
+                      </Link>
+                    </td>
                   </tr>
                 )
               })}
               <ProjectGroupTotals host={host} />
             </tbody>
           ))}
-          {!visibleCount && <tbody><tr><td className="no-projects" colSpan={3}>{query.trim() ? 'По этому запросу ничего не найдено.' : 'Нет доступных проектов.'}</td></tr></tbody>}
+          {!visibleCount && <tbody><tr><td className="no-projects" colSpan={4}>{query.trim() ? 'По этому запросу ничего не найдено.' : 'Нет доступных проектов.'}</td></tr></tbody>}
         </table>
       </div>
     </section>

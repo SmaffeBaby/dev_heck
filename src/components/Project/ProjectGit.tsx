@@ -1,3 +1,6 @@
+import { toast } from '../liquid-glass/glass-toast'
+import { GlassButton } from '../liquid-glass/glass-button'
+import { GlassSelect } from '../shared/GlassSelect'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
 import { Copy, ExternalLink, GitBranch, GitCommitHorizontal, RefreshCw, Users, Workflow } from 'lucide-react'
@@ -34,7 +37,6 @@ function GitHubAccessHelp({ repository, login, installationUrl }: {
   login?: string
   installationUrl?: string
 }) {
-  const [copyStatus, setCopyStatus] = useState<'copied' | 'failed'>()
   const owner = `@${repository.owner}`
   const slug = `${repository.owner}/${repository.name}`
   const needsInstallation = repository.accessIssue !== 'reconnect' && repository.accessIssue !== 'organization-policy'
@@ -60,13 +62,11 @@ function GitHubAccessHelp({ repository, login, installationUrl }: {
       {login && installationUrl && needsInstallation && (
         <div className="git-access-actions">
           <GitLink href={installationUrl}>Открыть установку на GitHub <ExternalLink size={14} aria-hidden="true" /></GitLink>
-          {!isOwner && <button className="refresh-button" type="button" onClick={() =>
+          {!isOwner && <GlassButton size="sm" pull={false} className="refresh-button" type="button" onClick={() =>
             void Promise.resolve().then(() => navigator.clipboard.writeText(installationUrl))
-              .then(() => setCopyStatus('copied'), () => setCopyStatus('failed'))}>
+              .then(() => toast.success('Ссылка скопирована.'), () => toast.error('Не удалось скопировать ссылку.'))}>
             <Copy size={14} /> Скопировать ссылку для владельца
-          </button>}
-          {copyStatus && <span className="dash-muted" role="status">{copyStatus === 'copied'
-            ? 'Ссылка скопирована.' : 'Скопируйте адрес ссылки «Открыть установку на GitHub».'}</span>}
+          </GlassButton>}
         </div>
       )}
     </div>
@@ -184,9 +184,9 @@ export function ProjectGit({ environment, project }: { environment: Environment;
       <section className="project-info-card">
         <div className="container-toolbar">
           <h2><GitHubIcon /> Репозиторий GitHub</h2>
-          <button type="button" className="refresh-button" disabled={isFetching} onClick={() => { void refetch(); if (selectedBranch) void branchQuery.refetch() }}>
+          <GlassButton size="sm" pull={false} type="button" className="refresh-button" disabled={isFetching} onClick={() => { void refetch(); if (selectedBranch) void branchQuery.refetch() }}>
             <RefreshCw size={15} /> Обновить
-          </button>
+          </GlassButton>
         </div>
         {isPending && <p className="dash-muted" role="status">Загружаем данные GitHub…</p>}
         {isError && <p className="dash-alert" role="alert">Не удалось загрузить данные GitHub.</p>}
@@ -205,9 +205,11 @@ export function ProjectGit({ environment, project }: { environment: Environment;
         {repository && (
           <>
             <div className="git-repo-links">
-              {repositories.length > 1 && <select aria-label="Репозиторий GitHub" value={slug} onChange={event => { setSelected(event.target.value); setSelection(undefined) }}>
-                {repositories.map(({ owner, name }) => <option key={`${owner}/${name}`}>{owner}/{name}</option>)}
-              </select>}
+              {repositories.length > 1 && (
+                <GlassSelect label="Репозиторий GitHub" value={slug}
+                  options={repositories.map(({ owner, name }) => ({ value: `${owner}/${name}`, label: `${owner}/${name}` }))}
+                  onChange={value => { setSelected(value); setSelection(undefined) }} />
+              )}
               <GitLink href={url}>{slug} <ExternalLink size={14} aria-hidden="true" /></GitLink>
               <GitLink href={`https://github.com/${repository.owner}`}>Аккаунт @{repository.owner} <ExternalLink size={14} aria-hidden="true" /></GitLink>
             </div>

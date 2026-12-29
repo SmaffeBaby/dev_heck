@@ -1,3 +1,4 @@
+import { GlassButton } from '../components/liquid-glass/glass-button'
 import { Link, getRouteApi } from '@tanstack/react-router'
 import { ArrowLeft, Cable, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -19,7 +20,7 @@ export function ConsolePage() {
   return (
     <main className="dashboard-shell console-shell">
       <div className="dash-content console-content">
-        <Link to="/" className="refresh-button"><ArrowLeft size={16} aria-hidden="true" /> Обзор сервера</Link>
+        <GlassButton asChild size="sm" pull={false}><Link to="/" className="refresh-button"><ArrowLeft size={16} aria-hidden="true" /> Обзор сервера</Link></GlassButton>
         <h1>Консоль {name}</h1>
         <ConsoleTerminal key={environment} environment={environment} name={name} />
       </div>
@@ -124,14 +125,14 @@ function ConsoleTerminal({ environment, name }: { environment: Environment; name
           <span />{messages[status]}
         </span>
         {ended ? (
-          <button type="button" className="refresh-button" onClick={() => {
+          <GlassButton size="sm" pull={false} type="button" className="refresh-button" onClick={() => {
             setStatus('connecting')
             setAttempt(value => value + 1)
-          }}><RefreshCw size={16} aria-hidden="true" /> Подключиться снова</button>
+          }}><RefreshCw size={16} aria-hidden="true" /> Подключиться снова</GlassButton>
         ) : (
-          <button type="button" className="refresh-button" disabled={status !== 'connected'} onClick={() => socketRef.current?.close(1000)}>
+          <GlassButton size="sm" pull={false} type="button" className="refresh-button" disabled={status !== 'connected'} onClick={() => socketRef.current?.close(1000)}>
             <Cable size={16} aria-hidden="true" /> Отключиться
-          </button>
+          </GlassButton>
         )}
       </div>
       <div ref={mount} className="console-terminal" />

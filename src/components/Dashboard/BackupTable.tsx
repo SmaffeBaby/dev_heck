@@ -1,3 +1,6 @@
+import { GlassDialog } from '../shared/GlassDialog'
+import { toast } from '../liquid-glass/glass-toast'
+import { GlassButton } from '../liquid-glass/glass-button'
 import { useQueryClient } from '@tanstack/react-query'
 import { LockKeyhole, Trash2 } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
@@ -28,7 +31,6 @@ export function BackupTable({ backups, empty }: { backups: Backup[]; empty: stri
   const [targets, setTargets] = useState<Target[]>([])
   const [confirmed, setConfirmed] = useState(false)
   const [pending, setPending] = useState(false)
-  const [notice, setNotice] = useState('')
   const [errors, setErrors] = useState<string[]>([])
   const eligible = new Map(backups.flatMap(item => item.host.available && item.deleteId
     ? [[item.deleteId, { ...item, deleteId: item.deleteId }] as const] : []))
@@ -50,7 +52,6 @@ export function BackupTable({ backups, empty }: { backups: Backup[]; empty: stri
     if (pending || !targets.length || !confirmed) return
     setPending(true)
     setErrors([])
-    setNotice('')
     const deleted: string[] = []
     const failures: string[] = []
     const environments = new Set(targets.map(item => item.host.id))
@@ -66,7 +67,7 @@ export function BackupTable({ backups, empty }: { backups: Backup[]; empty: stri
         }
       }))
       setSelected(previous => previous.filter(id => !deleted.includes(id)))
-      setNotice(`Удалено: ${deleted.length} из ${targets.length}. Данные о дисках обновляются.`)
+      if (deleted.length) toast.success(`Удалено: ${deleted.length} из ${targets.length}. Данные о дисках обновляются.`)
       setErrors(failures)
       dialog.current?.close()
       await client.invalidateQueries({ queryKey: dashboardStorageQuery.queryKey })
@@ -78,7 +79,6 @@ export function BackupTable({ backups, empty }: { backups: Backup[]; empty: stri
 
   return (
     <>
-      {notice && <p className="storage-note" role="status">{notice}</p>}
       {errors.length > 0 && <ul className="backup-errors" role="alert">{errors.map(message => <li key={message}>{message}</li>)}</ul>}
       {backups.length > 0 ? (
         <>
@@ -91,8 +91,8 @@ export function BackupTable({ backups, empty }: { backups: Backup[]; empty: stri
             </label>
             {!!chosen.length && <span className="numeric">Выбрано: {chosen.length} · {total(chosen)}</span>}
             {overLimit && <span role="alert">За раз можно удалить до 200 копий с каждой ВМ.</span>}
-            <button type="button" className="project-delete-button" disabled={pending || !chosen.length || overLimit}
-              onClick={() => confirm(chosen)}><Trash2 size={15} /> Удалить выбранные</button>
+            <GlassButton size="sm" pull={false} type="button" className="project-delete-button" disabled={pending || !chosen.length || overLimit}
+              onClick={() => confirm(chosen)}><Trash2 size={15} /> Удалить выбранные</GlassButton>
           </div>
           <div className="project-table-wrap">
             <table className="project-table storage-backup-table">
@@ -128,7 +128,7 @@ export function BackupTable({ backups, empty }: { backups: Backup[]; empty: stri
           {eligible.size < backups.length && <p className="storage-note">«Только чтение» означает, что каталог защищён, ВМ недоступна или проверка копии не завершена.</p>}
         </>
       ) : <p className="storage-note">{empty}</p>}
-      <dialog ref={dialog} className="project-delete-dialog backup-dialog" aria-labelledby="backup-title"
+      <GlassDialog ref={dialog} className="project-delete-dialog backup-dialog" aria-labelledby="backup-title"
         onCancel={event => { if (pending) event.preventDefault() }} onClose={() => setTargets([])}>
         <form onSubmit={submit}>
           <h2 id="backup-title">Удалить резервные копии?</h2>
@@ -143,13 +143,13 @@ export function BackupTable({ backups, empty }: { backups: Backup[]; empty: stri
           <label><input type="checkbox" required checked={confirmed}
             onChange={event => setConfirmed(event.target.checked)} disabled={pending} /> Я проверил список. Эти копии больше не нужны для восстановления или отката.</label>
           <div className="project-delete-actions">
-            <button className="refresh-button" type="button" onClick={() => dialog.current?.close()} disabled={pending}>Отмена</button>
-            <button className="project-delete-button confirm" type="submit" disabled={pending || !confirmed}>
+            <GlassButton size="sm" pull={false} className="refresh-button" type="button" onClick={() => dialog.current?.close()} disabled={pending}>Отмена</GlassButton>
+            <GlassButton material="tinted" size="sm" className="project-delete-button confirm" type="submit" disabled={pending || !confirmed}>
               {pending ? 'Удаление…' : `Удалить навсегда (${targets.length})`}
-            </button>
+            </GlassButton>
           </div>
         </form>
-      </dialog>
+      </GlassDialog>
     </>
   )
 }

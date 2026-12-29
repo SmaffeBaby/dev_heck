@@ -1,3 +1,7 @@
+import { GlassLayer } from '../liquid-glass/glass-layer'
+import { Switch as GlassSwitch } from '../liquid-glass/controls/Switch'
+import { toast } from '../liquid-glass/glass-toast'
+import { GlassButton } from '../liquid-glass/glass-button'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Columns3, Copy, Play, RotateCw, Search, Square, Terminal, Wrench, X } from 'lucide-react'
 import { Fragment, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -52,7 +56,6 @@ export function ProjectContainers({ actions, project }: { actions: ReturnType<ty
   const [ascending, setAscending] = useState(true)
   const [hiddenColumns, setHiddenColumns] = useState<Set<Column>>(new Set())
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set())
-  const [clipboardStatus, setClipboardStatus] = useState('')
   const commandDialog = useRef<HTMLDialogElement>(null)
   const [commandTargets, setCommandTargets] = useState<ProjectContainer[]>([])
 
@@ -100,9 +103,9 @@ export function ProjectContainers({ actions, project }: { actions: ReturnType<ty
   async function copyId(id: string) {
     try {
       await navigator.clipboard.writeText(id)
-      setClipboardStatus(`Скопирован ID ${id.slice(0, 12)}.`)
+      toast.success(`Скопирован ID ${id.slice(0, 12)}.`)
     } catch {
-      setClipboardStatus('Не удалось скопировать ID.')
+      toast.error('Не удалось скопировать ID.')
     }
   }
 
@@ -153,9 +156,9 @@ export function ProjectContainers({ actions, project }: { actions: ReturnType<ty
     <section className="project-info-card container-panel" aria-label="Контейнеры проекта">
       <div className="container-toolbar container-header">
         <h2><DockerIcon size={20} /> Контейнеры</h2>
-        <button type="button" className="refresh-button" disabled={busy || refreshing} onClick={() => void refresh()}>
+        <GlassButton size="sm" pull={false} type="button" className="refresh-button" disabled={busy || refreshing} onClick={() => void refresh()}>
           <RotateCw size={15} className={refreshing ? 'spin' : undefined} /> Обновить список
-        </button>
+        </GlassButton>
       </div>
       {listError && <p className="dash-alert" role="alert">{listError}</p>}
       {containers === null && !listError && <p className="dash-muted" role="status">Загружаем контейнеры проекта…</p>}
@@ -168,12 +171,15 @@ export function ProjectContainers({ actions, project }: { actions: ReturnType<ty
             <div><dt>RAM контейнеров</dt><dd>{sampledMemory.length ? `${sampledMemory.length < runningRows.length ? '≥ ' : ''}${bytes(sampledMemory.reduce((sum, value) => sum + value, 0))}` : '—'}</dd></div>
           </dl>
           <div className="container-toolbar container-filters">
-            <div className="container-search">
+            <div className="container-search" data-glass-host="">
+              <GlassLayer surface="frosted" swell={false} />
               <Search size={16} aria-hidden="true" />
               <input aria-label="Поиск контейнеров" placeholder="Поиск по имени, образу или порту" value={search} onChange={event => setSearch(event.target.value)} />
               {search && <button type="button" className="container-icon-button" aria-label="Очистить поиск" onClick={() => setSearch('')}><X size={15} /></button>}
             </div>
-            <label className="container-running-filter"><input type="checkbox" role="switch" checked={runningOnly} onChange={event => setRunningOnly(event.target.checked)} /> Только запущенные</label>
+            <div className="container-running-filter">
+              <GlassSwitch size="sm" label="Только запущенные" checked={runningOnly} onChange={setRunningOnly} />
+            </div>
             <details className="container-column-picker">
               <summary><Columns3 size={16} /> Столбцы</summary>
               <div>{allColumns.map(column => (
@@ -189,19 +195,18 @@ export function ProjectContainers({ actions, project }: { actions: ReturnType<ty
             <div className="container-toolbar container-bulk">
               <div className="container-action-group" aria-label="Действия с выбранными">
                 <span>Выбрано: {selectedRows.length}</span>
-                <button type="button" className="container-command" disabled={busy || !selectedRows.some(row => canChangeContainer('start', row))} onClick={() => void execute('start', 'selected')}><Play size={14} /> Запустить</button>
-                <button type="button" className="container-command" disabled={busy || !selectedRows.some(row => canChangeContainer('stop', row))} onClick={() => void execute('stop', 'selected')}><Square size={14} /> Остановить</button>
-                <button type="button" className="container-command" disabled={busy || !selectedRows.some(row => canChangeContainer('rebuild', row))} onClick={() => void execute('rebuild', 'selected')}><Wrench size={14} /> Пересобрать</button>
-                <button type="button" className="container-command" disabled={!selectedRows.some(row => row.commands)}
-                  onClick={() => showCommands(selectedRows)}><Terminal size={14} /> Команды</button>
+                <GlassButton size="sm" pull={false} type="button" className="container-command" disabled={busy || !selectedRows.some(row => canChangeContainer('start', row))} onClick={() => void execute('start', 'selected')}><Play size={14} /> Запустить</GlassButton>
+                <GlassButton size="sm" pull={false} type="button" className="container-command" disabled={busy || !selectedRows.some(row => canChangeContainer('stop', row))} onClick={() => void execute('stop', 'selected')}><Square size={14} /> Остановить</GlassButton>
+                <GlassButton size="sm" pull={false} type="button" className="container-command" disabled={busy || !selectedRows.some(row => canChangeContainer('rebuild', row))} onClick={() => void execute('rebuild', 'selected')}><Wrench size={14} /> Пересобрать</GlassButton>
+                <GlassButton size="sm" pull={false} type="button" className="container-command" disabled={!selectedRows.some(row => row.commands)}
+                  onClick={() => showCommands(selectedRows)}><Terminal size={14} /> Команды</GlassButton>
               </div>
               <div className="container-action-group" aria-label="Действия со всеми контейнерами">
-                <button type="button" className="container-command" disabled={busy || !rows.some(row => canChangeContainer('start', row))} onClick={() => void execute('start', 'all')}>Запустить все</button>
-                <button type="button" className="container-command" disabled={busy || !rows.some(row => canChangeContainer('stop', row))} onClick={() => void execute('stop', 'all')}>Остановить все</button>
+                <GlassButton size="sm" pull={false} type="button" className="container-command" disabled={busy || !rows.some(row => canChangeContainer('start', row))} onClick={() => void execute('start', 'all')}>Запустить все</GlassButton>
+                <GlassButton size="sm" pull={false} type="button" className="container-command" disabled={busy || !rows.some(row => canChangeContainer('stop', row))} onClick={() => void execute('stop', 'all')}>Остановить все</GlassButton>
               </div>
             </div>
           )}
-          <span className="sr-only" role="status">{clipboardStatus}</span>
           <div className="container-table-scroll" role="region" aria-label="Список контейнеров" tabIndex={0}>
             <table className="container-table" aria-label="Контейнеры">
               <thead><tr>

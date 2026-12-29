@@ -1,3 +1,4 @@
+import { GlassLayer } from '../liquid-glass/glass-layer'
 import { Link } from '@tanstack/react-router'
 import { useId, useState, type ReactNode } from 'react'
 import { ChevronDown, Cpu, HardDrive, MemoryStick, Server } from 'lucide-react'
@@ -33,7 +34,8 @@ export function VirtualMachineCard({ host }: { host: Host }) {
   const hasData = disk || memory || host.available
 
   return (
-    <section className="machine-card machine-overview" data-open={open}>
+    <section className="machine-card machine-overview" data-open={open} data-glass-host="">
+      <GlassLayer surface="frosted" swell={false} />
       <div className="machine-header">
         <span className="machine-icon"><Server size={18} aria-hidden="true" /></span>
         <Link className="machine-identity" to="/" search={{ server: host.id }}>
@@ -43,9 +45,7 @@ export function VirtualMachineCard({ host }: { host: Host }) {
         <button type="button" className="machine-toggle" aria-expanded={open} aria-controls={id}
           aria-label={`${open ? 'Свернуть' : 'Развернуть'} показатели ${host.hostname}`}
           onClick={() => setOpen(!open)}>
-          <span className={`connection ${host.available ? 'is-online' : ''}`}>
-            <span />{host.available ? 'Работает' : 'Недоступна'}
-          </span>
+          {!host.available && <span className="connection"><span />Недоступна</span>}
           <ChevronDown size={18} aria-hidden="true" />
         </button>
       </div>

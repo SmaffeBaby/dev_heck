@@ -1,3 +1,4 @@
+import { GlassCard } from '../liquid-glass/glass-card'
 import { ProjectStorageChart } from './ProjectStorageChart'
 import { FolderOpen, HardDrive, MemoryStick } from 'lucide-react'
 import { lazy, Suspense } from 'react'
@@ -23,18 +24,18 @@ export function ProjectOverview({ project, environment, websiteUrl, ramTotalByte
   return (
     <>
       <section className="summary-grid" aria-label="Ресурсы проекта">
-        <div className="summary-card">
+        <GlassCard className="summary-card">
           <div className="summary-label"><HardDrive size={18} /> Размер каталога</div>
           <ProjectDiskSize project={project} showDetails />
-        </div>
-        <div className="summary-card">
+        </GlassCard>
+        <GlassCard className="summary-card">
           <div className="summary-label"><MemoryStick size={18} /> RAM контейнеров</div>
           <div className="summary-number">{project.memoryPartial ? '≥ ' : ''}{bytes(project.memoryBytes)}</div>
-        </div>
-        <div className="summary-card">
+        </GlassCard>
+        <GlassCard className="summary-card">
           <div className="summary-label"><DockerIcon /> Запущенные контейнеры</div>
           <div className="summary-number">{project.memoryBytes === null && !project.services.length ? '—' : project.services.length}</div>
-        </div>
+        </GlassCard>
       </section>
       <ProjectWebsiteMetrics environment={environment} project={project.name} url={websiteUrl} />
       <Suspense fallback={<MachineHistoryLoading />}>

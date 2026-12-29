@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { DnsRecordsPanel } from '../components/Dns/DnsRecordsPanel'
-import { DashboardSidebar } from '../components/shared/DashboardSidebar'
+import { DashboardBar } from '../components/shared/DashboardBar'
 import { dashboardQuery } from '../queries/dashboard'
 import { dnsZone } from '../types/shared/dns'
 import { serverNavigation } from '../utils/shared/serverNavigation'
@@ -15,12 +15,11 @@ export function DnsPage() {
 
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar email={user.email} servers={serverNavigation(inventory)} />
+      <DashboardBar email={user.email} servers={serverNavigation(inventory)} />
       <main className="dash-main">
         <div className="dash-content">
-          <header className="page-heading">
-            <div><h1>DNS-записи</h1><p>{dnsZone} · проверка через Google Public DNS</p></div>
-          </header>
+          <h1 className="sr-only">DNS-записи</h1>
+          <p className="section-context">{dnsZone} · проверка через Google Public DNS</p>
           <DnsRecordsPanel projectNames={projectNames} />
         </div>
       </main>

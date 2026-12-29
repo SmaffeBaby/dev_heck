@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { type ReactNode, useId, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { Disk, DiskStorage, StorageCategory } from '../../types/shared/inventory'
 import { MeterDial } from './MeterDial'
@@ -48,13 +48,40 @@ function volumeItems(disk: Disk, storage?: DiskStorage | null) {
 }
 
 export function StorageMeter({ disk, storage }: { disk: Disk; storage?: DiskStorage | null }) {
-  const [open, setOpen] = useState(disk.path === '/')
+  const { items, measured } = volumeItems(disk, storage)
+  return (
+    <StorageMeterPanel defaultOpen={disk.path === '/'} title={<code>{disk.path}</code>}
+      aria-label={`Том ${disk.path}, занято ${bytes(disk.usedBytes)} из ${bytes(disk.totalBytes)}`}
+      used={disk.usedBytes} total={disk.totalBytes} items={items} showList={Boolean(storage)}
+      summary={`Занято ${bytes(disk.usedBytes)} из ${bytes(disk.totalBytes)}`}>
+      <div className="storage-meter-free"><span>Свободно</span><strong>{bytes(disk.freeBytes)}</strong></div>
+      {!storage && <p className="storage-note">Детализация тома недоступна.</p>}
+      {storage?.partial && <p className="storage-note">Сканирование тома завершилось частично.</p>}
+      {measured > disk.usedBytes && <p className="storage-note">Объём файлов по результатам сканирования — {bytes(measured)}. Он может отличаться от показателя файловой системы.</p>}
+    </StorageMeterPanel>
+  )
+}
+
+interface StorageMeterPanelProps {
+  hideTotal?: boolean
+  title: ReactNode
+  summary: string
+  'aria-label': string
+  used: number
+  total: number
+  items: { id: string; label: string; size: number; color: string; partial?: boolean }[]
+  showList?: boolean
+  defaultOpen: boolean
+  children?: ReactNode
+}
+
+export function StorageMeterPanel({ title, summary, 'aria-label': ariaLabel, used, total, items, showList = true, defaultOpen, hideTotal, children }: StorageMeterPanelProps) {
+  const [open, setOpen] = useState(defaultOpen)
   const [hover, setHover] = useState<string | null>(null)
   const [focus, setFocus] = useState<string | null>(null)
   const [pinned, setPinned] = useState<string | null>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const id = useId()
-  const { items, measured } = volumeItems(disk, storage)
   const selected = items.find(item => item.id === (hover ?? focus ?? pinned))
 
   function toggleOpen() {
@@ -74,18 +101,18 @@ export function StorageMeter({ disk, storage }: { disk: Disk; storage?: DiskStor
     }}>
       <button type="button" ref={toggle} className="storage-meter-toggle" onClick={toggleOpen}
         aria-expanded={open} aria-controls={id}
-        aria-label={`Том ${disk.path}, занято ${bytes(disk.usedBytes)} из ${bytes(disk.totalBytes)}`}>
-        <MeterDial used={disk.usedBytes} total={disk.totalBytes} items={items} selected={selected} />
+        aria-label={ariaLabel}>
+        <MeterDial used={used} total={total} items={items} selected={selected} hideTotal={hideTotal} />
         <span className="storage-meter-reading">
-          <strong>{selected?.label ?? <code>{disk.path}</code>}</strong>
-          <span>{!selected && 'Занято '}{bytes(selected?.size ?? disk.usedBytes)} из {bytes(disk.totalBytes)}</span>
+          <strong>{selected?.label ?? title}</strong>
+          <span>{selected ? `${selected.partial ? '≥ ' : ''}${bytes(selected.size)} из ${bytes(total)}` : summary}</span>
         </span>
         <ChevronDown size={18} aria-hidden="true" />
       </button>
       <div className="storage-meter-clip" id={id} inert={!open} aria-hidden={!open}>
         <div>
           <div className="storage-meter-body">
-            {storage && items.length > 0 && (
+            {showList && items.length > 0 && (
               <div className="storage-meter-list" onPointerLeave={() => setHover(null)}>
                 {items.map(item => (
                   <button type="button" key={item.id} className="storage-meter-row"
@@ -99,18 +126,15 @@ export function StorageMeter({ disk, storage }: { disk: Disk; storage?: DiskStor
                     <span className="storage-meter-bar" aria-hidden="true">
                       <span style={{
                         background: item.color,
-                        width: open && disk.totalBytes && item.size ? `max(2px, ${Math.min(100, item.size / disk.totalBytes * 100)}%)` : '0%',
+                        width: open && total && item.size ? `max(2px, ${Math.min(100, item.size / total * 100)}%)` : '0%',
                       }} />
                     </span>
-                    <strong>{bytes(item.size)}</strong>
+                    <strong>{item.partial ? '≥ ' : ''}{bytes(item.size)}</strong>
                   </button>
                 ))}
               </div>
             )}
-            <div className="storage-meter-free"><span>Свободно</span><strong>{bytes(disk.freeBytes)}</strong></div>
-            {!storage && <p className="storage-note">Детализация тома недоступна.</p>}
-            {storage?.partial && <p className="storage-note">Сканирование тома завершилось частично.</p>}
-            {measured > disk.usedBytes && <p className="storage-note">Объём файлов по результатам сканирования — {bytes(measured)}. Он может отличаться от показателя файловой системы.</p>}
+            {children}
           </div>
         </div>
       </div>

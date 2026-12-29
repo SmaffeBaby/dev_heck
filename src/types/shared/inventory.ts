@@ -40,6 +40,7 @@ export interface Component {
 }
 
 export interface Service {
+  state?: string
   name: string
   image: string
   memoryBytes: number | null

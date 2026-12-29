@@ -1,3 +1,5 @@
+import { GlassLayer } from '../liquid-glass/glass-layer'
+import { GlassButton } from '../liquid-glass/glass-button'
 import { ChevronDown, Search } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
@@ -58,14 +60,16 @@ export function ProjectDropdown<T extends ProjectOption>({ label, options, rende
           close(true)
         }
       }}>
-      <button ref={trigger} className="project-dropdown-trigger" type="button" aria-label={`Проект: ${label}`}
+      <GlassButton size="sm" pull={false} ref={trigger} className="project-dropdown-trigger" type="button" aria-label={`Проект: ${label}`}
         aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => open ? close() : setOpen(true)}>
         <span>{label}</span>
         <ChevronDown size={16} aria-hidden="true" />
-      </button>
+      </GlassButton>
       {open && (
-        <div id={panelId} className="project-dropdown-panel">
-          <label className="project-dropdown-search">
+        <div id={panelId} className="project-dropdown-panel" data-glass-host="">
+          <GlassLayer surface="frosted" swell={false} />
+          <label className="project-dropdown-search" data-glass-host="">
+            <GlassLayer surface="frosted" swell={false} />
             <Search size={16} aria-hidden="true" />
             <input ref={input} type="search" aria-label="Поиск проекта" placeholder="Поиск проекта" value={query} onChange={event => setQuery(event.target.value)} />
           </label>

@@ -1,4 +1,6 @@
-import { Box, ChevronDown, Filter, Folder, Maximize, Minus, Plus, Search, Workflow, X } from 'lucide-react'
+import { GlassLayer } from '../liquid-glass/glass-layer'
+import { GlassSelect } from '../shared/GlassSelect'
+import { Box, Filter, Folder, Maximize, Minus, Plus, Search, Workflow, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import type { ProjectArchitecture } from '../../types/shared/projectArchitecture'
@@ -136,15 +138,17 @@ export function ProjectArchitectureCanvas({ data, mode, onModeChange }: {
   return (
     <div className="architecture-diagram">
       <div className="architecture-toolbar">
-        <label className="architecture-mode">
+        <div className="architecture-mode">
           {mode === 'folders' ? <Folder size={15} /> : <Workflow size={15} />}
-          <select aria-label="Что показать на схеме" value={mode} onChange={event => onModeChange(event.target.value === 'folders' ? 'folders' : 'services')}>
-            <option value="services">Сервисы и связи</option>
-            <option value="folders">Папки проекта</option>
-          </select>
-          <ChevronDown size={13} aria-hidden="true" />
-        </label>
-        <div className="architecture-search">
+          <GlassSelect label="Что показать на схеме" value={mode}
+            options={[
+              { value: 'services', label: 'Сервисы и связи' },
+              { value: 'folders', label: 'Папки проекта' },
+            ]}
+            onChange={value => onModeChange(value === 'folders' ? 'folders' : 'services')} />
+        </div>
+        <div className="architecture-search" data-glass-host="">
+          <GlassLayer surface="frosted" swell={false} />
           <Search size={15} aria-hidden="true" />
           <input
             aria-label="Найти узел на схеме"
@@ -171,15 +175,16 @@ export function ProjectArchitectureCanvas({ data, mode, onModeChange }: {
           )}
         </div>
         {mode === 'services' && edges.some(edge => edge.kind === 'dependency') && edges.some(edge => edge.kind !== 'dependency') && (
-          <label className="architecture-mode">
+          <div className="architecture-mode">
             <Filter size={14} aria-hidden="true" />
-            <select aria-label="Тип связей" value={edgeFilter} onChange={event => setEdgeFilter(event.target.value)}>
-              <option value="all">Все связи</option>
-              <option value="traffic">Взаимодействия</option>
-              <option value="startup">Зависимости запуска</option>
-            </select>
-            <ChevronDown size={13} aria-hidden="true" />
-          </label>
+            <GlassSelect label="Тип связей" value={edgeFilter}
+              options={[
+                { value: 'all', label: 'Все связи' },
+                { value: 'traffic', label: 'Взаимодействия' },
+                { value: 'startup', label: 'Зависимости запуска' },
+              ]}
+              onChange={setEdgeFilter} />
+          </div>
         )}
         <div className="architecture-tools" aria-label="Масштаб схемы">
           <button type="button" className="architecture-tool" onClick={() => zoomBy(1 / 1.2)} aria-label="Уменьшить" disabled={!nodes.size || camera.zoom <= minZoom}><Minus size={16} /></button>

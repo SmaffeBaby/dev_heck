@@ -1,3 +1,4 @@
+import { GlassButton } from '../liquid-glass/glass-button'
 import { useQuery } from '@tanstack/react-query'
 import { LoaderCircle, Workflow } from 'lucide-react'
 import { useState } from 'react'
@@ -20,9 +21,9 @@ export function ProjectArchitecturePanel({ project, environment }: { project: Pr
         {isError && (
           <div className="architecture-status" role="status">
             <span className="dash-muted">Не удалось обновить схему проекта.</span>
-            <button type="button" className="architecture-retry" disabled={isFetching} onClick={() => void refetch()}>
+            <GlassButton size="sm" type="button" className="architecture-retry" disabled={isFetching} onClick={() => void refetch()}>
               {isFetching ? 'Загрузка…' : 'Повторить'}
-            </button>
+            </GlassButton>
           </div>
         )}
         {data && <ProjectArchitectureCanvas key={activeMode} data={data} mode={activeMode} onModeChange={setMode} />}

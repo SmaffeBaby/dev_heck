@@ -11,8 +11,19 @@ npm run docker:dev
 
 Откройте [https://localhost:3006](https://localhost:3006). Для HTTPS используется
 локальный центр сертификации Magnat из тома `magnat-password_local-tls-data`.
-Порт приложения опубликован только на loopback. `npm run docker:up` запускает
-тот же режим в фоне. Терминал можно закрыть.
+Порт приложения опубликован только на loopback. Для повторного запуска используйте
+`npm run docker:up`. Обе команды запускают Supabase, применяют миграции,
+собирают образы с использованием кеша и ждут готовности сервисов.
+Контейнеры работают в фоне, поэтому терминал можно закрыть.
+
+Кнопка Start в Docker Desktop запускает уже созданные контейнеры.
+Если после перехода на единый сервис `dev` кнопка Start выдаёт ошибку
+`could not find frontend`, у контейнера `tls` сохранилась старая зависимость.
+После `npm run docker:up` один раз пересоздайте этот контейнер:
+
+```sh
+docker compose --env-file .env.local up -d --no-deps --force-recreate tls
+```
 
 Vite подхватывает правки в `src/` и `public/`. При сохранении файлов в
 `backend/src/` Cargo компилирует Rust внутри контейнера. После успешной сборки
@@ -23,12 +34,6 @@ Docker сохраняет кеш Cargo в томе `cargo-target`.
 Для просмотра логов используйте `npm run docker:logs`, для остановки приложения —
 `npm run docker:stop`. Локальный Supabase останавливается отдельно командой
 `npm run supabase:stop`.
-
-После изменения npm-зависимостей или Dockerfile обновите образы:
-
-```sh
-docker compose --env-file .env.local up -d --build --wait
-```
 
 ## Агент сбора метрик
 

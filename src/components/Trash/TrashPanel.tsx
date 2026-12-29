@@ -1,3 +1,5 @@
+import { GlassDialog } from '../shared/GlassDialog'
+import { GlassButton } from '../liquid-glass/glass-button'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { RotateCcw, Trash2 } from 'lucide-react'
@@ -71,7 +73,7 @@ export function TrashPanel({ entries, result }: { entries: TrashEntry[] | null; 
       <section className="project-info-card trash-panel" aria-labelledby="trash-list-title">
         <div className="trash-toolbar">
           <h2 id="trash-list-title">Удалённые проекты</h2>
-          {entries && entries.length > 0 && <button className="project-delete-button" type="button" onClick={() => openDialog(null)}><Trash2 size={16} /> Очистить корзину</button>}
+          {entries && entries.length > 0 && <GlassButton size="sm" pull={false} className="project-delete-button" type="button" onClick={() => openDialog(null)}><Trash2 size={16} /> Очистить корзину</GlassButton>}
         </div>
         {entries === null ? <p className="dash-muted">Не удалось прочитать корзину Dev-ВМ.</p> : entries.length ? (
           <ul className="project-info-list">
@@ -81,16 +83,16 @@ export function TrashPanel({ entries, result }: { entries: TrashEntry[] | null; 
                 <div className="trash-row-actions">
                   <form method="post" action={trashUrl}>
                     <input type="hidden" name="entry" value={project.id} />
-                    <button className="refresh-button" type="submit" name="action" value="restore" aria-label={`Восстановить: ${project.name}`}><RotateCcw size={15} /> Восстановить</button>
+                    <GlassButton size="sm" pull={false} className="refresh-button" type="submit" name="action" value="restore" aria-label={`Восстановить: ${project.name}`}><RotateCcw size={15} /> Восстановить</GlassButton>
                   </form>
-                  <button className="project-delete-button" type="button" onClick={() => openDialog(project)} aria-label={`Удалить окончательно: ${project.name}`}><Trash2 size={15} /> Удалить</button>
+                  <GlassButton size="sm" pull={false} className="project-delete-button" type="button" onClick={() => openDialog(project)} aria-label={`Удалить окончательно: ${project.name}`}><Trash2 size={15} /> Удалить</GlassButton>
                 </div>
               </li>
             ))}
           </ul>
         ) : <p className="dash-muted">Корзина пуста.</p>}
       </section>
-      <dialog ref={dialog} className="project-delete-dialog" aria-labelledby="trash-dialog-title" aria-describedby="trash-dialog-description">
+      <GlassDialog ref={dialog} className="project-delete-dialog" aria-labelledby="trash-dialog-title" aria-describedby="trash-dialog-description">
         <form method="post" action={trashUrl} onSubmit={submit}>
           <h2 id="trash-dialog-title">{action}</h2>
           <p id="trash-dialog-description">{entry ? <>Файлы проекта <strong>{entry.name}</strong> будут удалены без возможности восстановления.</> : <>Все показанные проекты ({selected.length}) будут удалены без возможности восстановления.</>}</p>
@@ -107,11 +109,11 @@ export function TrashPanel({ entries, result }: { entries: TrashEntry[] | null; 
           {withPorts.map(project => <input key={project.id} type="hidden" name="release" value={`${project.name}:${project.publicationPort}`} />)}
           {cleanup && !!withPorts.length && <p>Сайт снимет маршруты в Caddy и покажет команды для Windows Server.</p>}
           <div className="project-delete-actions">
-            <button type="button" className="refresh-button" onClick={close} disabled={pending}>Отмена</button>
-            <button type="submit" className="project-delete-button confirm" disabled={!canSubmit || pending}>{pending ? 'Удаление…' : action}</button>
+            <GlassButton size="sm" pull={false} type="button" className="refresh-button" onClick={close} disabled={pending}>Отмена</GlassButton>
+            <GlassButton material="tinted" size="sm" type="submit" className="project-delete-button confirm" disabled={!canSubmit || pending}>{pending ? 'Удаление…' : action}</GlassButton>
           </div>
         </form>
-      </dialog>
+      </GlassDialog>
     </>
   )
 }

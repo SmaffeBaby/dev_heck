@@ -1,3 +1,4 @@
+import { GlassSelect } from '../shared/GlassSelect'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { machineHistoryQuery } from '../../queries/dashboard'
@@ -19,15 +20,15 @@ export default function MachineHistoryCharts({ hosts }: { hosts: Host[] }) {
 
   if (isPending) return <MachineHistoryLoading />
   return <LoadHistoryCharts samples={samples} series={series} updatedAt={dataUpdatedAt} isError={isError} ramUnit="percent"
-    description={scope === 'machine' ? undefined : 'Контейнеры проектов · CPU и RAM в % от ресурсов ВМ · Замеры раз в минуту, МСК'}
     emptyMessage={scope === 'machine' ? undefined : 'Детализация контейнеров появится после новых замеров.'}
     controls={
-      <select className="machine-history-select" aria-label="Источник нагрузки" value={scope}
-        onChange={event => setScope(event.target.value as typeof scope)}>
-        <option value="machine">Вся ВМ</option>
-        <option value="all">Все контейнеры проектов</option>
-        <option value="other">Контейнеры без Supabase</option>
-        <option value="supabase">Только Supabase</option>
-      </select>
+      <GlassSelect label="Источник нагрузки" value={scope}
+        options={[
+          { value: 'machine', label: 'Вся ВМ' },
+          { value: 'all', label: 'Все контейнеры проектов' },
+          { value: 'other', label: 'Контейнеры без Supabase' },
+          { value: 'supabase', label: 'Только Supabase' },
+        ]}
+        onChange={value => setScope(value as typeof scope)} />
     } />
 }

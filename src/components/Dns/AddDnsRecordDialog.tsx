@@ -1,3 +1,6 @@
+import { GlassTabs } from '../liquid-glass/glass-tabs'
+import { GlassDialog } from '../shared/GlassDialog'
+import { GlassButton } from '../liquid-glass/glass-button'
 import { useMutation } from '@tanstack/react-query'
 import { Plus, X } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
@@ -91,16 +94,16 @@ export function AddDnsRecordDialog({ domains, selectedDomain, selectedType, onAd
 
   return (
     <>
-      <button type="button" className="project-primary dns-add" onClick={open}>
+      <GlassButton material="tinted" size="sm" type="button" className="project-primary dns-add" onClick={open}>
         <Plus size={16} aria-hidden="true" /> Добавить запись
-      </button>
-      <dialog ref={dialog} className="dns-dialog" aria-labelledby="dns-dialog-title"
+      </GlassButton>
+      <GlassDialog ref={dialog} className="dns-dialog" aria-labelledby="dns-dialog-title"
         onCancel={event => { if (busy) event.preventDefault() }}>
         <header className="dns-dialog-heading">
           <h2 id="dns-dialog-title">Новая DNS-запись</h2>
-          <button type="button" aria-label="Закрыть" onClick={() => dialog.current?.close()} disabled={busy}>
+          <GlassButton size="sm" type="button" className="dialog-close" aria-label="Закрыть" onClick={() => dialog.current?.close()} disabled={busy}>
             <X size={20} aria-hidden="true" />
-          </button>
+          </GlassButton>
         </header>
         <form ref={form} onSubmit={submit} onChange={() => { setError(''); setDownloaded(false) }}>
           <fieldset className="dns-form-fields" disabled={busy}>
@@ -117,10 +120,12 @@ export function AddDnsRecordDialog({ domains, selectedDomain, selectedType, onAd
             </label>
             <div className="dns-domain-field">
               <span id="dns-form-domain">Домен</span>
-              <div role="group" aria-labelledby="dns-form-domain" className="dns-domain-mode">
-                <button type="button" aria-pressed={!manual} onClick={() => setManual(false)}>Выбрать из списка</button>
-                <button type="button" aria-pressed={manual} onClick={() => setManual(true)}>Ввести вручную</button>
-              </div>
+              <GlassTabs size="sm" className="app-segments dns-domain-mode" aria-label="Способ ввода домена"
+                value={manual ? 'manual' : 'list'} onValueChange={value => setManual(value === 'manual')}
+                options={[
+                  { value: 'list', label: 'Выбрать из списка' },
+                  { value: 'manual', label: 'Ввести вручную' },
+                ]} />
               {manual ? (
                 <input name="domain" aria-label="Имя хоста" placeholder={`Поддомен или ${dnsZone}`}
                   autoCapitalize="none" spellCheck={false} maxLength={254} />
@@ -184,13 +189,13 @@ export function AddDnsRecordDialog({ domains, selectedDomain, selectedType, onAd
           {error && <p className="dash-alert" role="alert">{error}</p>}
           {downloaded && <p className="dns-form-note" role="status">Файл .zone подготовлен для импорта в Timeweb Cloud.</p>}
           <div className="dns-dialog-actions">
-            <button type="submit" className="project-primary" disabled={busy}>
+            <GlassButton material="tinted" size="sm" type="submit" className="project-primary" disabled={busy}>
               {busy ? 'Добавляем…' : exportRecord ? 'Скачать .zone' : 'Добавить'}
-            </button>
-            <button type="button" className="refresh-button" onClick={() => dialog.current?.close()} disabled={busy}>Закрыть</button>
+            </GlassButton>
+            <GlassButton size="sm" pull={false} type="button" className="refresh-button" onClick={() => dialog.current?.close()} disabled={busy}>Закрыть</GlassButton>
           </div>
         </form>
-      </dialog>
+      </GlassDialog>
     </>
   )
 }

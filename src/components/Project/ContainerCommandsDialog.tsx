@@ -1,3 +1,5 @@
+import { GlassDialog } from '../shared/GlassDialog'
+import { GlassButton } from '../liquid-glass/glass-button'
 import { Copy, X } from 'lucide-react'
 import { useState } from 'react'
 import type { RefObject } from 'react'
@@ -25,7 +27,7 @@ export function ContainerCommandsDialog({ dialog, targets }: {
   }
 
   return (
-    <dialog ref={dialog} className="container-commands-dialog" aria-labelledby="container-commands-title" onClose={() => setFeedback('')}>
+    <GlassDialog ref={dialog} className="container-commands-dialog" aria-labelledby="container-commands-title" onClose={() => setFeedback('')}>
       <div className="container-commands-heading">
         <h2 id="container-commands-title">Команды Docker</h2>
         <button type="button" className="container-icon-button" aria-label="Закрыть команды Docker" onClick={() => dialog.current?.close()}><X size={17} /></button>
@@ -51,7 +53,7 @@ export function ContainerCommandsDialog({ dialog, targets }: {
           <section key={action} aria-label={label} className="container-command-block">
             <div>
               <h3>{label}</h3>
-              {text && <button type="button" className="refresh-button" aria-label={`Скопировать: ${label}`} onClick={() => void copy(text, label)}><Copy size={14} /> Скопировать</button>}
+              {text && <GlassButton size="sm" pull={false} type="button" className="refresh-button" aria-label={`Скопировать: ${label}`} onClick={() => void copy(text, label)}><Copy size={14} /> Скопировать</GlassButton>}
             </div>
             {text && <pre><code>{text}</code></pre>}
             {incomplete && <p className="dash-muted">Для пересборки сервиса Compose выберите все его реплики.</p>}
@@ -60,6 +62,6 @@ export function ContainerCommandsDialog({ dialog, targets }: {
         )
       })}
       <p className="container-command-feedback" role="status">{feedback}</p>
-    </dialog>
+    </GlassDialog>
   )
 }

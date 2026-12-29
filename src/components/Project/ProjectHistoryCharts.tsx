@@ -1,3 +1,5 @@
+import { GlassInput } from '../liquid-glass/glass-input'
+import { GlassSelect } from '../shared/GlassSelect'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { projectHistoryQuery } from '../../queries/project'
@@ -64,24 +66,25 @@ export default function ProjectHistoryCharts({ environment, project, ramTotalByt
   if (isPending) return <MachineHistoryLoading />
   return (
     <LoadHistoryCharts samples={samples} series={series} updatedAt={dataUpdatedAt} isError={isError}
-      ramUnit="bytes" ramTotalBytes={ramTotalBytes} cpuInfo={cpuInfo} description="Контейнеры проекта · CPU в процентах от мощности ВМ · Замеры раз в минуту, МСК"
+      ramUnit="bytes" ramTotalBytes={ramTotalBytes} cpuInfo={cpuInfo}
       emptyMessage={scope === 'selected' && !selectedNames.length ? 'Выберите контейнеры для сравнения.' : scope === 'all' ? undefined : 'Детализация контейнеров появится после новых замеров.'}
       controls={
-        <select className="machine-history-select" aria-label="Контейнеры для графиков" value={scope}
-          onChange={event => setScope(event.target.value as Scope)}>
-          <option value="all">Все контейнеры</option>
-          <option value="other">Без Supabase</option>
-          <option value="supabase">Только Supabase</option>
-          <option value="selected">Выбранные контейнеры</option>
-        </select>
+        <GlassSelect label="Контейнеры для графиков" value={scope}
+          options={[
+            { value: 'all', label: 'Все контейнеры' },
+            { value: 'other', label: 'Без Supabase' },
+            { value: 'supabase', label: 'Только Supabase' },
+            { value: 'selected', label: 'Выбранные контейнеры' },
+          ]}
+          onChange={value => setScope(value as Scope)} />
       }
       selection={scope === 'selected' && (
         <div className="machine-container-picker">
           <div className="machine-container-picker-header">
             <label>
               <span>Выбранные контейнеры ({selectedNames.length})</span>
-              <input aria-label="Поиск контейнеров" type="search" placeholder="Поиск контейнеров" value={search}
-                onChange={event => setSearch(event.target.value)} />
+              <GlassInput className="app-field w-full" clearable={false} aria-label="Поиск контейнеров" type="search" placeholder="Поиск контейнеров" value={search}
+                onValueChange={setSearch} />
             </label>
             <button type="button" onClick={() => setSelected([])} disabled={!selected.length}>Сбросить</button>
           </div>
